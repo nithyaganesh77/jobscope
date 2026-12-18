@@ -1,0 +1,1 @@
+"""JobScope CLI package."""

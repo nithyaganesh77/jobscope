@@ -1,0 +1,1986 @@
+# JobScope site registry — generated from Worldwide_Job_Search_Websites.txt (18 Dec 2026)
+# access: api | rss | auto | manual | directory
+#   api/rss   = official endpoint (verify at build time; missing key -> site skipped with 'add key' status)
+#   auto      = check robots.txt + terms at runtime, then generic crawler; stop on login wall, CAPTCHA or 403
+#   manual    = no automated access; UI shows 'Open search' deep link + Paste JD
+#   directory = link list, not a job board; reference only
+# lang is a hint; detect real language from <html lang> at runtime.
+# deep_link placeholders: {q} {loc} url-encoded, {q_slug} {loc_slug} lowercase-hyphenated. Best-effort; fall back to url.
+sites:
+- id: 1
+  name: LinkedIn
+  url: https://linkedin.com/jobs/
+  region: Global
+  country: null
+  category: aggregator
+  lang: en
+  access: manual
+  deep_link: https://www.linkedin.com/jobs/search/?keywords={q}&location={loc}
+  notes: terms disallow automated access; open search link + Paste JD
+- id: 2
+  name: Indeed
+  url: https://indeed.com/worldwide
+  region: Global
+  country: null
+  category: aggregator
+  lang: en
+  access: manual
+  deep_link: https://www.indeed.com/jobs?q={q}&l={loc}
+  notes: terms disallow automated access; open search link + Paste JD
+- id: 3
+  name: Glassdoor
+  url: https://glassdoor.com
+  region: Global
+  country: null
+  category: aggregator
+  lang: en
+  access: manual
+  deep_link: null
+  notes: terms disallow automated access; open search link + Paste JD
+- id: 4
+  name: Talent.com
+  url: https://talent.com/worldwide
+  region: Global
+  country: null
+  category: aggregator
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 5
+  name: Careerjet
+  url: https://careerjet.com
+  region: Global
+  country: null
+  category: aggregator
+  lang: en
+  access: api
+  api:
+    docs: https://www.careerjet.com/partners/api/
+    auth_env:
+    - CAREERJET_AFFID
+  notes: Careerjet public search API (needs affiliate id); supports locale e.g. en_IN
+- id: 6
+  name: Jooble
+  url: https://jooble.org
+  region: Global
+  country: null
+  category: aggregator
+  lang: en
+  access: api
+  api:
+    docs: https://jooble.org/api/about
+    auth_env:
+    - JOOBLE_API_KEY
+  notes: POST https://jooble.org/api/{key} body {keywords, location, page}
+- id: 7
+  name: WhatJobs
+  url: https://whatjobs.com/international
+  region: Global
+  country: null
+  category: aggregator
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 8
+  name: Adzuna
+  url: https://adzuna.com
+  region: Global
+  country: null
+  category: aggregator
+  lang: en
+  access: api
+  api:
+    docs: https://developer.adzuna.com/
+    auth_env:
+    - ADZUNA_APP_ID
+    - ADZUNA_APP_KEY
+  notes: GET https://api.adzuna.com/v1/api/jobs/{country}/search/{page}?what=&where= ; country codes incl. in, gb, us, de, au, ca, sg
+- id: 9
+  name: Trabajo
+  url: https://trabajo.org
+  region: Global
+  country: null
+  category: aggregator
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 10
+  name: Naukri
+  url: https://naukri.com
+  region: India
+  country: India
+  category: job_board
+  lang: en
+  access: manual
+  deep_link: https://www.naukri.com/{q_slug}-jobs-in-{loc_slug}
+  notes: terms disallow automated access; open search link + Paste JD
+- id: 11
+  name: Internshala
+  url: https://internshala.com
+  region: India
+  country: India
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 12
+  name: Instahyre
+  url: https://instahyre.com
+  region: India
+  country: India
+  category: job_board
+  lang: en
+  access: manual
+  deep_link: null
+  notes: terms disallow automated access; open search link + Paste JD
+- id: 13
+  name: Foundit
+  url: https://foundit.in
+  region: India
+  country: India
+  category: job_board
+  lang: en
+  access: manual
+  deep_link: https://www.foundit.in/srp/results?query={q}&locations={loc}
+  notes: terms disallow automated access; open search link + Paste JD
+- id: 14
+  name: National Career Service
+  url: https://ncs.gov.in
+  region: India
+  country: India
+  category: government
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 15
+  name: Cutshort
+  url: https://cutshort.io
+  region: India
+  country: India
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 16
+  name: Hirist
+  url: https://hirist.tech
+  region: India
+  country: India
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 17
+  name: Freshersworld
+  url: https://freshersworld.com
+  region: India
+  country: India
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 18
+  name: Apna
+  url: https://apna.co
+  region: India
+  country: India
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 19
+  name: Shine
+  url: https://shine.com
+  region: India
+  country: India
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 20
+  name: TimesJobs
+  url: https://timesjobs.com
+  region: India
+  country: India
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 21
+  name: Knock
+  url: https://knock.work
+  region: India
+  country: India
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 22
+  name: Bayt
+  url: https://bayt.com
+  region: Middle East
+  country: null
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 23
+  name: GulfTalent
+  url: https://gulftalent.com
+  region: Middle East
+  country: null
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 24
+  name: Naukrigulf
+  url: https://naukrigulf.com
+  region: Middle East
+  country: null
+  category: job_board
+  lang: en
+  access: manual
+  deep_link: https://www.naukrigulf.com/{q_slug}-jobs-in-{loc_slug}
+  notes: terms disallow automated access; open search link + Paste JD
+- id: 25
+  name: Dubizzle UAE
+  url: https://dubizzle.com
+  region: Middle East
+  country: United Arab Emirates
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 26
+  name: Dubai Medias
+  url: https://dubaimedias.com/category/jobs-en/
+  region: Middle East
+  country: United Arab Emirates
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 27
+  name: Indeed UAE
+  url: https://ae.indeed.com
+  region: Middle East
+  country: United Arab Emirates
+  category: job_board
+  lang: en
+  access: manual
+  deep_link: https://ae.indeed.com/jobs?q={q}&l={loc}
+  notes: terms disallow automated access; open search link + Paste JD
+- id: 28
+  name: Jadarat
+  url: https://jadarat.sa
+  region: Middle East
+  country: Saudi Arabia
+  category: job_board
+  lang: ar
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 29
+  name: Qatar Living
+  url: https://qatarliving.com
+  region: Middle East
+  country: Qatar
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 30
+  name: 1 Kuwait Jobs
+  url: https://1kuwaitjobs.com
+  region: Middle East
+  country: Kuwait
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 31
+  name: Oman Jobs
+  url: https://omanjobs.om
+  region: Middle East
+  country: Oman
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 32
+  name: ZipRecruiter
+  url: https://ziprecruiter.com
+  region: North America
+  country: United States
+  category: job_board
+  lang: en
+  access: manual
+  deep_link: https://www.ziprecruiter.com/jobs-search?search={q}&location={loc}
+  notes: terms disallow automated access; open search link + Paste JD
+- id: 33
+  name: Dice
+  url: https://dice.com
+  region: North America
+  country: United States
+  category: job_board
+  lang: en
+  access: manual
+  deep_link: https://www.dice.com/jobs?q={q}&location={loc}
+  notes: terms disallow automated access; open search link + Paste JD
+- id: 34
+  name: Built In
+  url: https://builtin.com
+  region: North America
+  country: United States
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 35
+  name: USAJOBS
+  url: https://usajobs.gov
+  region: North America
+  country: United States
+  category: government
+  lang: en
+  access: api
+  api:
+    docs: https://developer.usajobs.gov/
+    auth_env:
+    - USAJOBS_API_KEY
+    - USAJOBS_EMAIL
+  notes: GET https://data.usajobs.gov/api/search headers Authorization-Key + User-Agent(email). Most roles need US citizenship
+- id: 36
+  name: CareerBuilder
+  url: https://careerbuilder.com
+  region: North America
+  country: United States
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 37
+  name: Handshake
+  url: https://joinhandshake.com
+  region: North America
+  country: United States
+  category: job_board
+  lang: en
+  access: manual
+  deep_link: null
+  notes: login required; open search link + Paste JD
+- id: 38
+  name: CollegeGrad
+  url: https://collegegrad.com
+  region: North America
+  country: United States
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 39
+  name: GovernmentJobs
+  url: https://governmentjobs.com
+  region: North America
+  country: United States
+  category: government
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 40
+  name: Job Bank
+  url: https://jobbank.gc.ca
+  region: North America
+  country: Canada
+  category: government
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 41
+  name: Workopolis
+  url: https://workopolis.com
+  region: North America
+  country: Canada
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 42
+  name: Eluta
+  url: https://eluta.ca
+  region: North America
+  country: Canada
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 43
+  name: Indeed Canada
+  url: https://ca.indeed.com
+  region: North America
+  country: Canada
+  category: job_board
+  lang: en
+  access: manual
+  deep_link: https://ca.indeed.com/jobs?q={q}&l={loc}
+  notes: terms disallow automated access; open search link + Paste JD
+- id: 44
+  name: Reed
+  url: https://reed.co.uk
+  region: Europe
+  country: United Kingdom
+  category: job_board
+  lang: en
+  access: api
+  api:
+    docs: https://www.reed.co.uk/developers/jobseeker
+    auth_env:
+    - REED_API_KEY
+  notes: GET https://www.reed.co.uk/api/1.0/search?keywords=&locationName= (basic auth, key as username)
+- id: 45
+  name: Totaljobs
+  url: https://totaljobs.com
+  region: Europe
+  country: United Kingdom
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 46
+  name: CV-Library
+  url: https://cv-library.co.uk
+  region: Europe
+  country: United Kingdom
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 47
+  name: Find a Job (UK government)
+  url: https://gov.uk/find-a-job
+  region: Europe
+  country: United Kingdom
+  category: government
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 48
+  name: Prospects
+  url: https://prospects.ac.uk
+  region: Europe
+  country: United Kingdom
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 49
+  name: Gradcracker
+  url: https://gradcracker.com
+  region: Europe
+  country: United Kingdom
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 50
+  name: Milkround
+  url: https://milkround.com
+  region: Europe
+  country: United Kingdom
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 51
+  name: Jobs.ac.uk
+  url: https://jobs.ac.uk
+  region: Europe
+  country: United Kingdom
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 52
+  name: IrishJobs
+  url: https://irishjobs.ie
+  region: Europe
+  country: Ireland
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 53
+  name: Jobs.ie
+  url: https://jobs.ie
+  region: Europe
+  country: Ireland
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 54
+  name: JobsIreland
+  url: https://jobsireland.ie
+  region: Europe
+  country: Ireland
+  category: government
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 55
+  name: EURES
+  url: https://eures.europa.eu
+  region: Europe
+  country: null
+  category: government
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 56
+  name: European Job Days
+  url: https://europeanjobdays.eu
+  region: Europe
+  country: null
+  category: government
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 57
+  name: EURAXESS
+  url: https://euraxess.ec.europa.eu
+  region: Europe
+  country: null
+  category: government
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 58
+  name: Make it in Germany
+  url: https://make-it-in-germany.com
+  region: Europe
+  country: Germany
+  category: government
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 59
+  name: StepStone
+  url: https://stepstone.de
+  region: Europe
+  country: Germany
+  category: job_board
+  lang: de
+  access: manual
+  deep_link: https://www.stepstone.de/jobs/{q_slug}/in-{loc_slug}
+  notes: terms disallow automated access; open search link + Paste JD
+- id: 60
+  name: Federal Employment Agency
+  url: https://arbeitsagentur.de
+  region: Europe
+  country: Germany
+  category: government
+  lang: de
+  access: api
+  api:
+    docs: https://jobsuche.api.bund.dev/
+    auth_env: []
+  notes: 'Bundesagentur Jobsuche API, header X-API-Key: jobboerse-jobsuche (public). Verify current version path'
+- id: 61
+  name: XING
+  url: https://xing.com/jobs
+  region: Europe
+  country: Germany
+  category: job_board
+  lang: de
+  access: manual
+  deep_link: null
+  notes: login required; open search link + Paste JD
+- id: 62
+  name: France Travail
+  url: https://francetravail.fr
+  region: Europe
+  country: France
+  category: government
+  lang: fr
+  access: api
+  api:
+    docs: https://francetravail.io/
+    auth_env:
+    - FRANCETRAVAIL_CLIENT_ID
+    - FRANCETRAVAIL_CLIENT_SECRET
+  notes: Offres d'emploi API, OAuth2 client credentials
+- id: 63
+  name: APEC
+  url: https://apec.fr
+  region: Europe
+  country: France
+  category: job_board
+  lang: fr
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 64
+  name: Werk.nl
+  url: https://werk.nl
+  region: Europe
+  country: Netherlands
+  category: government
+  lang: nl
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 65
+  name: IamExpat
+  url: https://iamexpat.nl/career/jobs-netherlands
+  region: Europe
+  country: Netherlands
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 66
+  name: VDAB
+  url: https://vdab.be
+  region: Europe
+  country: Belgium
+  category: government
+  lang: nl
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 67
+  name: Actiris
+  url: https://actiris.brussels
+  region: Europe
+  country: Belgium
+  category: government
+  lang: fr
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 68
+  name: Le Forem
+  url: https://leforem.be
+  region: Europe
+  country: Belgium
+  category: government
+  lang: fr
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 69
+  name: Jobs.ch
+  url: https://jobs.ch
+  region: Europe
+  country: Switzerland
+  category: job_board
+  lang: de
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 70
+  name: JobScout24
+  url: https://jobscout24.ch
+  region: Europe
+  country: Switzerland
+  category: job_board
+  lang: de
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 71
+  name: Karriere.at
+  url: https://karriere.at
+  region: Europe
+  country: Austria
+  category: job_board
+  lang: de
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 72
+  name: AMS
+  url: https://ams.at
+  region: Europe
+  country: Austria
+  category: government
+  lang: de
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 73
+  name: Work in Denmark
+  url: https://workindenmark.dk
+  region: Europe
+  country: Denmark
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 74
+  name: Jobindex
+  url: https://jobindex.dk
+  region: Europe
+  country: Denmark
+  category: job_board
+  lang: da
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 75
+  name: Arbetsformedlingen
+  url: https://arbetsformedlingen.se
+  region: Europe
+  country: Sweden
+  category: government
+  lang: sv
+  access: api
+  api:
+    docs: https://jobsearch.api.jobtechdev.se/
+    auth_env: []
+  notes: JobTech JobSearch API (Arbetsformedlingen open data)
+- id: 76
+  name: FINN
+  url: https://finn.no/job
+  region: Europe
+  country: Norway
+  category: job_board
+  lang: 'no'
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 77
+  name: NAV
+  url: https://arbeidsplassen.nav.no
+  region: Europe
+  country: Norway
+  category: government
+  lang: 'no'
+  access: api
+  api:
+    docs: https://navikt.github.io/pam-stilling-feed/
+    auth_env: []
+  notes: NAV public job feed; uses a published public token. Verify
+- id: 78
+  name: Job Market Finland
+  url: https://tyomarkkinatori.fi
+  region: Europe
+  country: Finland
+  category: government
+  lang: fi
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 79
+  name: Duunitori
+  url: https://duunitori.fi
+  region: Europe
+  country: Finland
+  category: job_board
+  lang: fi
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 80
+  name: Pracuj
+  url: https://pracuj.pl
+  region: Europe
+  country: Poland
+  category: job_board
+  lang: pl
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 81
+  name: Jobs.cz
+  url: https://jobs.cz
+  region: Europe
+  country: Czechia
+  category: job_board
+  lang: cs
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 82
+  name: Prace.cz
+  url: https://prace.cz
+  region: Europe
+  country: Czechia
+  category: job_board
+  lang: cs
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 83
+  name: Profesia
+  url: https://profesia.sk
+  region: Europe
+  country: Slovakia
+  category: job_board
+  lang: sk
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 84
+  name: InfoJobs
+  url: https://infojobs.net
+  region: Europe
+  country: Spain
+  category: job_board
+  lang: es
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 85
+  name: Net-Empregos
+  url: https://net-empregos.com
+  region: Europe
+  country: Portugal
+  category: job_board
+  lang: pt
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 86
+  name: IEFP
+  url: https://iefp.pt
+  region: Europe
+  country: Portugal
+  category: government
+  lang: pt
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 87
+  name: InfoJobs
+  url: https://infojobs.it
+  region: Europe
+  country: Italy
+  category: job_board
+  lang: it
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 88
+  name: Kariera
+  url: https://kariera.gr
+  region: Europe
+  country: Greece
+  category: job_board
+  lang: el
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 89
+  name: eJobs
+  url: https://ejobs.ro
+  region: Europe
+  country: Romania
+  category: job_board
+  lang: ro
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 90
+  name: Profession
+  url: https://profession.hu
+  region: Europe
+  country: Hungary
+  category: job_board
+  lang: hu
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 91
+  name: Jobs.bg
+  url: https://jobs.bg
+  region: Europe
+  country: Bulgaria
+  category: job_board
+  lang: bg
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 92
+  name: MojPosao
+  url: https://moj-posao.net
+  region: Europe
+  country: Croatia
+  category: job_board
+  lang: hr
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 93
+  name: Infostud
+  url: https://poslovi.infostud.com
+  region: Europe
+  country: Serbia
+  category: job_board
+  lang: sr
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 94
+  name: MojeDelo
+  url: https://mojedelo.com
+  region: Europe
+  country: Slovenia
+  category: job_board
+  lang: sl
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 95
+  name: CVKeskus
+  url: https://cvkeskus.ee
+  region: Europe
+  country: Estonia
+  category: job_board
+  lang: et
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 96
+  name: CV.lv
+  url: https://cv.lv
+  region: Europe
+  country: Latvia
+  category: job_board
+  lang: lv
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 97
+  name: CVbankas
+  url: https://cvbankas.lt
+  region: Europe
+  country: Lithuania
+  category: job_board
+  lang: lt
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 98
+  name: Work.ua
+  url: https://work.ua
+  region: Europe
+  country: Ukraine
+  category: job_board
+  lang: uk
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 99
+  name: Kariyer
+  url: https://kariyer.net
+  region: Europe
+  country: Turkey
+  category: job_board
+  lang: tr
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 100
+  name: Jobs.lu
+  url: https://jobs.lu
+  region: Europe
+  country: Luxembourg
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 101
+  name: Daijob
+  url: https://daijob.com
+  region: Asia
+  country: Japan
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 102
+  name: CareerCross
+  url: https://careercross.com
+  region: Asia
+  country: Japan
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 103
+  name: GaijinPot Jobs
+  url: https://jobs.gaijinpot.com
+  region: Asia
+  country: Japan
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 104
+  name: Jobs in Japan
+  url: https://jobsinjapan.com
+  region: Asia
+  country: Japan
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 105
+  name: Career Forum
+  url: https://careerforum.net
+  region: Asia
+  country: Japan
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 106
+  name: JREC-IN
+  url: https://jrecin.jst.go.jp
+  region: Asia
+  country: Japan
+  category: government
+  lang: ja
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 107
+  name: 51job
+  url: https://51job.com
+  region: Asia
+  country: China
+  category: job_board
+  lang: zh
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 108
+  name: Zhaopin
+  url: https://zhaopin.com
+  region: Asia
+  country: China
+  category: job_board
+  lang: zh
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 109
+  name: Liepin
+  url: https://liepin.com
+  region: Asia
+  country: China
+  category: job_board
+  lang: zh
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 110
+  name: eChinacities
+  url: https://jobs.echinacities.com
+  region: Asia
+  country: China
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 111
+  name: JobsDB
+  url: https://hk.jobsdb.com
+  region: Asia
+  country: Hong Kong
+  category: job_board
+  lang: en
+  access: manual
+  deep_link: https://hk.jobsdb.com/{q_slug}-jobs
+  notes: terms disallow automated access; open search link + Paste JD
+- id: 112
+  name: Talent Engage
+  url: https://hkengage.gov.hk
+  region: Asia
+  country: Hong Kong
+  category: government
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 113
+  name: JobKorea
+  url: https://jobkorea.co.kr
+  region: Asia
+  country: South Korea
+  category: job_board
+  lang: ko
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 114
+  name: Saramin
+  url: https://saramin.co.kr
+  region: Asia
+  country: South Korea
+  category: job_board
+  lang: ko
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 115
+  name: PeoplenJob
+  url: https://peoplenjob.com
+  region: Asia
+  country: South Korea
+  category: job_board
+  lang: ko
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 116
+  name: 104 Job Bank
+  url: https://104.com.tw
+  region: Asia
+  country: Taiwan
+  category: job_board
+  lang: zh
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 117
+  name: 1111 Job Bank
+  url: https://1111.com.tw
+  region: Asia
+  country: Taiwan
+  category: job_board
+  lang: zh
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 118
+  name: Cake
+  url: https://cake.me
+  region: Asia
+  country: Taiwan
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 119
+  name: Yourator
+  url: https://yourator.co
+  region: Asia
+  country: Taiwan
+  category: job_board
+  lang: zh
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 120
+  name: MyCareersFuture
+  url: https://mycareersfuture.gov.sg
+  region: Asia
+  country: Singapore
+  category: government
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 121
+  name: JobsCentral
+  url: https://jobscentral.com.sg
+  region: Asia
+  country: Singapore
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 122
+  name: JobStreet
+  url: https://sg.jobstreet.com
+  region: Asia
+  country: Singapore
+  category: job_board
+  lang: en
+  access: manual
+  deep_link: https://sg.jobstreet.com/{q_slug}-jobs
+  notes: terms disallow automated access; open search link + Paste JD
+- id: 123
+  name: JobStreet
+  url: https://my.jobstreet.com
+  region: Asia
+  country: Malaysia
+  category: job_board
+  lang: en
+  access: manual
+  deep_link: https://my.jobstreet.com/{q_slug}-jobs
+  notes: terms disallow automated access; open search link + Paste JD
+- id: 124
+  name: Hiredly
+  url: https://hiredly.com
+  region: Asia
+  country: Malaysia
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 125
+  name: JobStreet
+  url: https://id.jobstreet.com
+  region: Asia
+  country: Indonesia
+  category: job_board
+  lang: id
+  access: manual
+  deep_link: https://id.jobstreet.com/{q_slug}-jobs
+  notes: terms disallow automated access; open search link + Paste JD
+- id: 126
+  name: Kalibrr
+  url: https://kalibrr.com
+  region: Asia
+  country: Indonesia
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 127
+  name: JobStreet
+  url: https://ph.jobstreet.com
+  region: Asia
+  country: Philippines
+  category: job_board
+  lang: en
+  access: manual
+  deep_link: https://ph.jobstreet.com/{q_slug}-jobs
+  notes: terms disallow automated access; open search link + Paste JD
+- id: 128
+  name: JobThai
+  url: https://jobthai.com
+  region: Asia
+  country: Thailand
+  category: job_board
+  lang: th
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 129
+  name: JobsDB
+  url: https://th.jobsdb.com
+  region: Asia
+  country: Thailand
+  category: job_board
+  lang: th
+  access: manual
+  deep_link: https://th.jobsdb.com/{q_slug}-jobs
+  notes: terms disallow automated access; open search link + Paste JD
+- id: 130
+  name: VietnamWorks
+  url: https://vietnamworks.com
+  region: Asia
+  country: Vietnam
+  category: job_board
+  lang: vi
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 131
+  name: TopCV
+  url: https://topcv.vn
+  region: Asia
+  country: Vietnam
+  category: job_board
+  lang: vi
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 132
+  name: Bdjobs
+  url: https://bdjobs.com
+  region: Asia
+  country: Bangladesh
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 133
+  name: Rozee
+  url: https://rozee.pk
+  region: Asia
+  country: Pakistan
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 134
+  name: TopJobs
+  url: https://topjobs.lk
+  region: Asia
+  country: Sri Lanka
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 135
+  name: Merojob
+  url: https://merojob.com
+  region: Asia
+  country: Nepal
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 136
+  name: HeadHunter
+  url: https://hh.kz
+  region: Asia
+  country: Kazakhstan
+  category: job_board
+  lang: ru
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 137
+  name: SEEK
+  url: https://seek.com.au
+  region: Oceania
+  country: Australia
+  category: job_board
+  lang: en
+  access: manual
+  deep_link: https://www.seek.com.au/{q_slug}-jobs/in-{loc_slug}
+  notes: terms disallow automated access; open search link + Paste JD
+- id: 138
+  name: Workforce Australia
+  url: https://workforceaustralia.gov.au
+  region: Oceania
+  country: Australia
+  category: government
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 139
+  name: Jora
+  url: https://au.jora.com
+  region: Oceania
+  country: Australia
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 140
+  name: GradConnection
+  url: https://au.gradconnection.com
+  region: Oceania
+  country: Australia
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 141
+  name: SEEK
+  url: https://seek.co.nz
+  region: Oceania
+  country: New Zealand
+  category: job_board
+  lang: en
+  access: manual
+  deep_link: https://www.seek.co.nz/{q_slug}-jobs/in-{loc_slug}
+  notes: terms disallow automated access; open search link + Paste JD
+- id: 142
+  name: Trade Me Jobs
+  url: https://trademe.co.nz/a/jobs
+  region: Oceania
+  country: New Zealand
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 143
+  name: Government Jobs
+  url: https://jobs.govt.nz
+  region: Oceania
+  country: New Zealand
+  category: government
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 144
+  name: CareerJunction
+  url: https://careerjunction.co.za
+  region: Africa
+  country: South Africa
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 145
+  name: Careers24
+  url: https://careers24.com
+  region: Africa
+  country: South Africa
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 146
+  name: PNet
+  url: https://pnet.co.za
+  region: Africa
+  country: South Africa
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 147
+  name: Jobberman
+  url: https://jobberman.com
+  region: Africa
+  country: Nigeria
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 148
+  name: MyJobMag
+  url: https://myjobmag.com
+  region: Africa
+  country: Nigeria
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 149
+  name: Jobberman
+  url: https://jobberman.com.gh
+  region: Africa
+  country: Ghana
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 150
+  name: BrighterMonday
+  url: https://brightermonday.co.ke
+  region: Africa
+  country: Kenya
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 151
+  name: BrighterMonday
+  url: https://brightermonday.co.ug
+  region: Africa
+  country: Uganda
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 152
+  name: Wuzzuf
+  url: https://wuzzuf.net
+  region: Africa
+  country: Egypt
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 153
+  name: ReKrute
+  url: https://rekrute.com
+  region: Africa
+  country: Morocco
+  category: job_board
+  lang: fr
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 154
+  name: Emploitic
+  url: https://emploitic.com
+  region: Africa
+  country: Algeria
+  category: job_board
+  lang: fr
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 155
+  name: AfricaWork
+  url: https://africawork.com
+  region: Africa
+  country: null
+  category: job_board
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 156
+  name: Computrabajo
+  url: https://computrabajo.com
+  region: Latin America
+  country: null
+  category: job_board
+  lang: es
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 157
+  name: Bumeran
+  url: https://bumeran.com
+  region: Latin America
+  country: null
+  category: job_board
+  lang: es
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 158
+  name: Get on Board
+  url: https://getonbrd.com
+  region: Latin America
+  country: null
+  category: job_board
+  lang: es
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 159
+  name: Tecoloco
+  url: https://tecoloco.com
+  region: Latin America
+  country: null
+  category: job_board
+  lang: es
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 160
+  name: OCC
+  url: https://occ.com.mx
+  region: Latin America
+  country: Mexico
+  category: job_board
+  lang: es
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 161
+  name: Vagas
+  url: https://vagas.com.br
+  region: Latin America
+  country: Brazil
+  category: job_board
+  lang: pt
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 162
+  name: InfoJobs
+  url: https://infojobs.com.br
+  region: Latin America
+  country: Brazil
+  category: job_board
+  lang: pt
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 163
+  name: ZonaJobs
+  url: https://zonajobs.com.ar
+  region: Latin America
+  country: Argentina
+  category: job_board
+  lang: es
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 164
+  name: Laborum
+  url: https://laborum.cl
+  region: Latin America
+  country: Chile
+  category: job_board
+  lang: es
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 165
+  name: elempleo
+  url: https://elempleo.com
+  region: Latin America
+  country: Colombia
+  category: job_board
+  lang: es
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 166
+  name: Wellfound
+  url: https://wellfound.com/jobs
+  region: Global
+  country: null
+  category: remote_startup
+  lang: en
+  access: manual
+  deep_link: null
+  notes: terms disallow automated access; open search link + Paste JD
+- id: 167
+  name: Remote OK
+  url: https://remoteok.com
+  region: Global
+  country: null
+  category: remote_startup
+  lang: en
+  access: api
+  api:
+    docs: https://remoteok.com/api
+    auth_env: []
+  notes: 'Public JSON. Terms: link back to Remote OK and mention it as source'
+- id: 168
+  name: We Work Remotely
+  url: https://weworkremotely.com
+  region: Global
+  country: null
+  category: remote_startup
+  lang: en
+  access: rss
+  api:
+    docs: https://weworkremotely.com/remote-job-rss-feed
+    auth_env: []
+  notes: RSS e.g. https://weworkremotely.com/categories/remote-programming-jobs.rss
+- id: 169
+  name: Remotive
+  url: https://remotive.com
+  region: Global
+  country: null
+  category: remote_startup
+  lang: en
+  access: api
+  api:
+    docs: https://remotive.com/api-documentation
+    auth_env: []
+  notes: GET https://remotive.com/api/remote-jobs?search= ; light use only (few calls/day), link back
+- id: 170
+  name: Remote.co
+  url: https://remote.co
+  region: Global
+  country: null
+  category: remote_startup
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 171
+  name: FlexJobs (paid access may apply)
+  url: https://flexjobs.com
+  region: Global
+  country: null
+  category: remote_startup
+  lang: en
+  access: manual
+  deep_link: null
+  notes: paid login; open search link + Paste JD
+- id: 172
+  name: Working Nomads
+  url: https://workingnomads.com
+  region: Global
+  country: null
+  category: remote_startup
+  lang: en
+  access: api
+  api:
+    docs: https://www.workingnomads.com/api/exposed_jobs/
+    auth_env: []
+  notes: Public JSON feed. Verify
+- id: 173
+  name: Himalayas
+  url: https://himalayas.app/jobs
+  region: Global
+  country: null
+  category: remote_startup
+  lang: en
+  access: api
+  api:
+    docs: https://himalayas.app/api
+    auth_env: []
+  notes: Public jobs API https://himalayas.app/jobs/api. Verify search params
+- id: 174
+  name: Y Combinator Work at a Startup
+  url: https://workatastartup.com
+  region: Global
+  country: null
+  category: remote_startup
+  lang: en
+  access: manual
+  deep_link: null
+  notes: login required; open search link + Paste JD
+- id: 175
+  name: Relocate.me
+  url: https://relocate.me/international-jobs
+  region: Global
+  country: null
+  category: visa_relocation
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 176
+  name: Visa Jobs Worldwide
+  url: https://visajobsworldwide.com/jobs
+  region: Global
+  country: null
+  category: visa_relocation
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 177
+  name: AI Jobs
+  url: https://aijobs.net
+  region: Global
+  country: null
+  category: ai_robotics_engineering
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 178
+  name: Robotics Jobs
+  url: https://roboticsjobs.com
+  region: Global
+  country: null
+  category: ai_robotics_engineering
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 179
+  name: IEEE Job Site
+  url: https://jobs.ieee.org
+  region: Global
+  country: null
+  category: ai_robotics_engineering
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 180
+  name: Engineering.com Jobs
+  url: https://jobs.engineering.com
+  region: Global
+  country: null
+  category: ai_robotics_engineering
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 181
+  name: Edwartens
+  url: https://edwartens.com/jobs/remote
+  region: Global
+  country: null
+  category: ai_robotics_engineering
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 182
+  name: EuroEngineerJobs
+  url: https://euroengineerjobs.com
+  region: Global
+  country: null
+  category: ai_robotics_engineering
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 183
+  name: EuroTechJobs
+  url: https://eurotechjobs.com
+  region: Global
+  country: null
+  category: ai_robotics_engineering
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 184
+  name: UN Careers
+  url: https://careers.un.org
+  region: Global
+  country: null
+  category: research_intl_org
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 185
+  name: UNjobs
+  url: https://unjobs.org
+  region: Global
+  country: null
+  category: research_intl_org
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 186
+  name: UNDP
+  url: https://jobs.undp.org
+  region: Global
+  country: null
+  category: research_intl_org
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 187
+  name: UNICEF
+  url: https://jobs.unicef.org
+  region: Global
+  country: null
+  category: research_intl_org
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 188
+  name: WHO
+  url: https://who.int/careers
+  region: Global
+  country: null
+  category: research_intl_org
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 189
+  name: World Bank
+  url: https://worldbank.org/en/about/careers
+  region: Global
+  country: null
+  category: research_intl_org
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 190
+  name: Impactpool
+  url: https://impactpool.org
+  region: Global
+  country: null
+  category: research_intl_org
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 191
+  name: Devex
+  url: https://devex.com/jobs
+  region: Global
+  country: null
+  category: research_intl_org
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 192
+  name: ReliefWeb
+  url: https://reliefweb.int/jobs
+  region: Global
+  country: null
+  category: research_intl_org
+  lang: en
+  access: api
+  api:
+    docs: https://apidoc.reliefweb.int/
+    auth_env:
+    - RELIEFWEB_APPNAME
+  notes: ReliefWeb jobs API; requires registered appname. Verify version (v2)
+- id: 193
+  name: Idealist
+  url: https://idealist.org
+  region: Global
+  country: null
+  category: research_intl_org
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 194
+  name: Academic Positions
+  url: https://academicpositions.com
+  region: Global
+  country: null
+  category: research_intl_org
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 195
+  name: Nature Careers
+  url: https://nature.com/naturecareers
+  region: Global
+  country: null
+  category: research_intl_org
+  lang: en
+  access: auto
+  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+- id: 196
+  name: ResearchGate Jobs
+  url: https://researchgate.net/jobs
+  region: Global
+  country: null
+  category: research_intl_org
+  lang: en
+  access: manual
+  deep_link: null
+  notes: login required; open search link + Paste JD
+- id: 197
+  name: Upwork
+  url: https://upwork.com
+  region: Global
+  country: null
+  category: freelance
+  lang: en
+  access: manual
+  deep_link: https://www.upwork.com/nx/search/jobs/?q={q}
+  notes: terms disallow automated access; open search link + Paste JD
+- id: 198
+  name: Fiverr
+  url: https://fiverr.com
+  region: Global
+  country: null
+  category: freelance
+  lang: en
+  access: manual
+  deep_link: null
+  notes: terms disallow automated access; open search link + Paste JD
+- id: 199
+  name: Freelancer
+  url: https://freelancer.com
+  region: Global
+  country: null
+  category: freelance
+  lang: en
+  access: manual
+  deep_link: null
+  notes: terms disallow automated access; open search link + Paste JD
+- id: 200
+  name: Contra
+  url: https://contra.com
+  region: Global
+  country: null
+  category: freelance
+  lang: en
+  access: manual
+  deep_link: null
+  notes: terms disallow automated access; open search link + Paste JD
+- id: 201
+  name: Toptal
+  url: https://toptal.com
+  region: Global
+  country: null
+  category: freelance
+  lang: en
+  access: manual
+  deep_link: null
+  notes: vetted network, not a job board; open search link + Paste JD
+- id: 202
+  name: PeoplePerHour
+  url: https://peopleperhour.com
+  region: Global
+  country: null
+  category: freelance
+  lang: en
+  access: manual
+  deep_link: null
+  notes: terms disallow automated access; open search link + Paste JD
+- id: 203
+  name: Duke University
+  url: https://careerhub.students.duke.edu/global-job-search-websites/
+  region: Global
+  country: null
+  category: directory
+  lang: en
+  access: directory
+  notes: List of links, not a job board. Show as reference only
+- id: 204
+  name: University of Illinois
+  url: https://careercenter.illinois.edu/globaljobsearch
+  region: Global
+  country: null
+  category: directory
+  lang: en
+  access: directory
+  notes: List of links, not a job board. Show as reference only
+- id: 205
+  name: Purdue University
+  url: https://cco.purdue.edu/Students/InternationalStudents?tab=GlobalJobSearch
+  region: Global
+  country: null
+  category: directory
+  lang: en
+  access: directory
+  notes: List of links, not a job board. Show as reference only
+- id: 206
+  name: University of Minnesota
+  url: https://cse.umn.edu/college/career/non-us-job-search-and-preparation-resources
+  region: Global
+  country: null
+  category: directory
+  lang: en
+  access: directory
+  notes: List of links, not a job board. Show as reference only
+- id: 207
+  name: Oxford University
+  url: https://ox.ac.uk/careers/careers-guidance/job-search-and-applications/job-search-strategies/finding-jobs-outside-the-uk
+  region: Global
+  country: null
+  category: directory
+  lang: en
+  access: directory
+  notes: List of links, not a job board. Show as reference only
+- id: 208
+  name: The Network
+  url: https://the-network.com/member-job-board/
+  region: Global
+  country: null
+  category: directory
+  lang: en
+  access: directory
+  notes: List of links, not a job board. Show as reference only
+- id: 209
+  name: JobSiteDir
+  url: https://jobsitedir.com
+  region: Global
+  country: null
+  category: directory
+  lang: en
+  access: directory
+  notes: List of links, not a job board. Show as reference only
+- id: 210
+  name: After the UN
+  url: https://aftertheun.com/job-sites/
+  region: Global
+  country: null
+  category: directory
+  lang: en
+  access: directory
+  notes: List of links, not a job board. Show as reference only

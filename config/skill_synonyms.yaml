@@ -1,0 +1,57 @@
+synonyms:
+  LLMs:
+    - Large Language Models
+    - Large Language Model
+    - LLM
+  RAG:
+    - Retrieval-Augmented Generation
+    - Retrieval Augmented Generation
+  PostgreSQL:
+    - Postgres
+    - PSQL
+  JavaScript:
+    - JS
+    - ECMAScript
+  TypeScript:
+    - TS
+  ROS 2:
+    - ROS2
+    - Robot Operating System 2
+    - ROS
+  FastAPI:
+    - Fast API
+  REST APIs:
+    - REST API
+    - RESTful APIs
+    - REST
+  Speech-to-Text:
+    - STT
+    - ASR
+    - Automatic Speech Recognition
+  Text-to-Speech:
+    - TTS
+  AI Agents:
+    - Agentic AI
+    - Agents
+    - Multi-Agent Systems
+  OpenAI API:
+    - OpenAI
+  Gemini:
+    - Google Gemini
+    - Gemini API
+  Next.js:
+    - NextJS
+    - Next
+  Tailwind CSS:
+    - Tailwind
+    - TailwindCSS
+  C++:
+    - CPP
+  Docker:
+    - Containers
+    - Containerization
+  GitHub:
+    - Git
+  Linux:
+    - Ubuntu
+    - Unix

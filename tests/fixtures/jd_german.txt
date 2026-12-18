@@ -1,0 +1,9 @@
+Firma: RoboWerk GmbH
+Position: KI-Ingenieur / Robotics Engineer (m/w/d)
+Standort: München, Deutschland
+Erfahrung: mindestens 1 Jahr Berufserfahrung
+Anforderungen:
+- Abgeschlossenes Studium (Bachelor/Master) in Robotik, Informatik oder Automatisierungstechnik.
+- Sehr gute Kenntnisse in Python, C++ und ROS 2.
+- Deutschkenntnisse mindestens C1 erforderlich.
+- Keine Visum-Unterstützung (Visa sponsorship is not offered).

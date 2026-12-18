@@ -1,0 +1,13 @@
+{
+  "jobs": [
+    {
+      "id": 9001,
+      "title": "Junior AI Engineer",
+      "company_name": "Acme Robotics",
+      "location": { "name": "Bengaluru, India" },
+      "absolute_url": "https://boards.greenhouse.io/acmerobotics/jobs/9001",
+      "updated_at": "2026-12-10T10:00:00Z",
+      "content": "<p>Build LLM and RAG pipelines using Python and FastAPI. 0-2 years experience.</p>"
+    }
+  ]
+}

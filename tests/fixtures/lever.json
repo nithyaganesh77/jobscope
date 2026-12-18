@@ -1,0 +1,15 @@
+[
+  {
+    "id": "lev-123",
+    "text": "Robotics & GenAI Engineer",
+    "categories": {
+      "location": "Remote",
+      "commitment": "Full-time"
+    },
+    "workplaceType": "remote",
+    "hostedUrl": "https://jobs.lever.co/novabot/lev-123",
+    "applyUrl": "https://jobs.lever.co/novabot/lev-123/apply",
+    "descriptionPlain": "Work with ROS 2, Python, and LLMs.",
+    "description": "<p>Work with ROS 2, Python, and LLMs.</p>"
+  }
+]

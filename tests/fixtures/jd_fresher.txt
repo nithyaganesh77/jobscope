@@ -1,0 +1,9 @@
+Company: NeuralForge India
+Role: Junior AI Engineer
+Location: Bengaluru, India (Hybrid)
+Experience: 0-2 years (Freshers with strong projects welcome)
+Education: B.E. / B.Tech in Computer Science, AI, or Robotics and Automation. 2027 batch eligible.
+Required Skills: Python, LLMs, RAG, FastAPI, SQL, Git
+Preferred Skills: LangGraph, Docker, Playwright
+Selection Process: Online Coding Test, Technical Interview, HR Discussion
+Compensation: 10-14 LPA

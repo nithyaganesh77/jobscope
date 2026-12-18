@@ -1,0 +1,29 @@
+role_groups:
+  ai_engineer:
+    - AI Engineer
+    - Machine Learning Engineer
+    - ML Engineer
+    - GenAI Engineer
+    - Generative AI Engineer
+    - LLM Engineer
+    - Applied AI Engineer
+    - AI/ML Developer
+    - NLP Engineer
+    - Computer Vision Engineer
+    - RAG Developer
+    - AI Agent Engineer
+  robotics_engineer:
+    - Robotics Engineer
+    - ROS 2 Developer
+    - ROS Developer
+    - AMR Engineer
+    - Automation Engineer
+    - Embedded Systems Engineer
+    - Mechatronics Engineer
+    - Autonomous Systems Engineer
+  software_engineer:
+    - Software Engineer
+    - Backend Engineer
+    - Full Stack Developer
+    - Python Developer
+    - FastAPI Developer

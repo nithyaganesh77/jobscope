@@ -1,0 +1,31 @@
+name: Nithya Ganesh M
+home_country: India
+location: Coimbatore, Tamil Nadu, India
+open_to_relocate: [Bengaluru, Chennai, Hyderabad, Pune, Coimbatore, Remote]
+open_to_abroad: true
+needs_visa_sponsorship_abroad: true
+work_authorization: [India]
+languages:
+  - language: English
+    level: fluent
+  - language: Tamil
+    level: native
+education:
+  degree: B.E.
+  branch: Robotics and Automation
+  college: Sri Ramakrishna Engineering College
+  graduation_year: 2027
+  cgpa: null
+  tenth_percent: null
+  twelfth_percent: null
+  active_backlogs: 0
+experience_years: 2
+target_roles: [AI Engineer, ML Engineer, GenAI Engineer, LLM Engineer, Robotics Engineer]
+skills:
+  - Python, TypeScript, SQL, C++
+  - LLMs, RAG, AI Agents, LangGraph, Prompt Engineering, OCR, Speech-to-Text, Text-to-Speech
+  - OpenAI API, Gemini, Groq, Sarvam AI, ElevenLabs
+  - FastAPI, REST APIs, WebSockets, Webhooks, React, Next.js, Tailwind CSS
+  - PostgreSQL, SQLite, Supabase, Pytest, Playwright
+  - Docker, Git, GitHub, Linux, Railway, Render, Cloudflare Workers, n8n
+  - ROS 2, LiDAR, Raspberry Pi, ESP32

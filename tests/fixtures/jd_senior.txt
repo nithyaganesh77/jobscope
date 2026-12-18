@@ -1,0 +1,6 @@
+Company: TitanAI
+Role: Senior Staff AI Engineer
+Location: San Francisco, USA
+Experience: 8+ years of production ML systems experience.
+Required Skills: Python, PyTorch, CUDA, Distributed Training, Kubernetes
+Work Authorization: Visa sponsorship not offered.

@@ -1,0 +1,1 @@
+"""JobScope application package."""

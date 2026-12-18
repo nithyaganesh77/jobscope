@@ -1,0 +1,14 @@
+{
+  "results": [
+    {
+      "id": "44112233",
+      "title": "AI Engineer",
+      "company": { "display_name": "Acme Robotics" },
+      "location": { "display_name": "Bengaluru, India" },
+      "redirect_url": "https://www.adzuna.in/land/ad/44112233",
+      "created": "2026-12-12T10:00:00Z",
+      "contract_type": "permanent",
+      "description": "Build LLM and RAG services in Python and FastAPI."
+    }
+  ]
+}

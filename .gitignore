@@ -1,0 +1,10 @@
+.env
+profile.yaml
+config/sites.overrides.yaml
+*.db
+results/
+.venv/
+__pycache__/
+.pytest_cache/
+playwright-report/
+*.log
