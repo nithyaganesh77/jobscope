@@ -112,6 +112,10 @@ async def crawl_generic_site(
                                 await open_page(page, jobs_page)
                         await discover_and_submit_search(page, target_url, query, location, db=db)
                         final_url = page.url
+                        allowed, reason = await politeness.is_allowed_by_robots(final_url, http_client)
+                        if not allowed:  # the site lets robots read it, but not its search results
+                            await browser.close()
+                            return CrawlResult(status="blocked by robots.txt", error=reason)
                         html = await page.content()
 
                     if embedded_ats is None:

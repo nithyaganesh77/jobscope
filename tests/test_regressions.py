@@ -19,7 +19,7 @@ import app.pipeline.runner as runner_mod
 import jobscope.__main__ as cli_mod
 from app.config import Settings
 from app.crawler.generic import crawl_generic_site
-from app.crawler.permission import DomainPolitenessGate, detect_block
+from app.crawler.permission import DomainPolitenessGate, RobotsRules, detect_block
 from app.export import export_csv
 from app.llm.base import FakeLLMProvider, FallbackLLMProvider, LLMProvider, LLMUnavailableError
 from app.main import create_app
@@ -36,6 +36,7 @@ from app.pipeline.follow import follow_to_official_posting
 from app.pipeline.geo import open_to_country
 from app.pipeline.runner import RunManager
 from app.pipeline.scam import detect_scam_rules
+from app.registry import build_deep_link, load_sites
 from app.sources.base import SourceFetchResult
 from app.sources.himalayas import HimalayasSource
 from app.storage.cache import HttpCache
@@ -569,3 +570,49 @@ def test_remote_jobs_limited_to_less_common_countries_are_closed_to_india():
     assert open_to_country(["Some unknown place"], "India") is None
     only_israel = listing(location="Israel", work_mode="remote", remote_allowed_countries=["Israel"])
     assert kept([only_israel]) == []
+
+
+def test_robots_wildcards_are_obeyed():
+    """Python's own parser ignored rules such as Internshala's '/*?*'."""
+    rules = RobotsRules(
+        "User-Agent: *\nDisallow: /*?*\nDisallow: /job/search/\nDisallow: /*.pdf$\nAllow: /favicon.ico?*\n\n"
+        "User-agent: BadBot\nUser-agent: OtherBot\nDisallow: /\n"
+    )
+    can = lambda path, agent="JobScope/1.0 (personal)": rules.can_fetch(agent, f"https://x.test{path}")
+    assert can("/jobs/ai-engineer-jobs/") and can("/favicon.ico?v=1") and can("/a.pdf.html")
+    assert not can("/jobs?q=ai") and not can("/job/search/ai") and not can("/files/a.pdf")
+    assert not can("/jobs", "OtherBot/2.0")
+    assert RobotsRules("User-agent: *\nDisallow:\n").can_fetch("JobScope/1.0", "https://x.test/any?q=1")
+
+
+def test_sites_that_forbid_automated_search_open_a_link_instead():
+    sites = {s.name: s for s in load_sites()}
+    links = {n: (build_deep_link(sites[n], "AI Engineer", "Pune"), build_deep_link(sites[n], "AI Engineer")) for n in ("Internshala", "Cutshort", "Built In")}
+    assert all(sites[n].access.value == "manual" for n in links)
+    assert links["Internshala"] == ("https://internshala.com/jobs/ai-engineer-jobs-in-pune/", "https://internshala.com/jobs/ai-engineer-jobs/")
+    assert links["Cutshort"] == ("https://cutshort.io/jobs/ai-engineer-jobs-in-pune", "https://cutshort.io/jobs/ai-engineer-jobs")
+    assert links["Built In"][1] == "https://builtin.com/jobs?search=AI+Engineer"
+
+
+@pytest.mark.asyncio
+async def test_search_results_closed_to_robots_are_not_read(tmp_path, monkeypatch):
+    pages = {
+        "/robots.txt": "User-agent: *\nDisallow: /*?*",
+        "/": "<form action='/jobs'><input name='q'></form>",
+        "/jobs": "<a href='/job/1'>AI Engineer</a>",
+    }
+
+    async def serve(reader, writer):
+        body = pages.get((await reader.readline()).split()[1].decode().split("?")[0], "").encode()
+        writer.write(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nConnection: close\r\nContent-Length: %d\r\n\r\n" % len(body) + body)
+        await writer.drain()
+        writer.close()
+
+    monkeypatch.setattr(discovery_mod, "RESULTS_MS", 100)
+    server = await asyncio.start_server(serve, "127.0.0.1", 0)
+    url = f"http://127.0.0.1:{server.sockets[0].getsockname()[1]}/"
+    try:
+        res = await crawl_generic_site(url, "Board", "AI Engineer", max_pages=1, gate=DomainPolitenessGate(domain_delay_seconds=0))
+    finally:
+        server.close()
+    assert (res.status, res.listings) == ("blocked by robots.txt", [])

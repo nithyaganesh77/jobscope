@@ -7,8 +7,7 @@ import re
 import time
 from dataclasses import dataclass
 from typing import Optional
-from urllib.parse import urlparse
-from urllib.robotparser import RobotFileParser
+from urllib.parse import unquote, urlparse
 
 import httpx
 
@@ -87,6 +86,45 @@ def detect_block(
     return BlockDetection(False, "ok", "")
 
 
+class RobotsRules:
+    """robots.txt rules (RFC 9309), including the '*' and '$' wildcards that Python's own parser ignores."""
+
+    def __init__(self, text: str = ""):
+        self._groups: dict[str, list[tuple[bool, str]]] = {}
+        agents: list[str] = []
+        in_rules = False
+        for raw in text.splitlines():
+            key, sep, value = raw.split("#", 1)[0].partition(":")
+            key, value = key.strip().lower(), value.strip()
+            if not sep:
+                continue
+            if key == "user-agent":
+                if in_rules:
+                    agents, in_rules = [], False
+                agents.append(value.lower())
+                self._groups.setdefault(value.lower(), [])
+            elif key in ("allow", "disallow"):
+                in_rules = True
+                if value:
+                    for agent in agents:
+                        self._groups[agent].append((key == "allow", unquote(value)))
+
+    def can_fetch(self, user_agent: str, url: str) -> bool:
+        name = user_agent.split("/")[0].strip().lower()
+        rules = self._groups.get(name, self._groups.get("*", []))
+        parsed = urlparse(url)
+        target = unquote((parsed.path or "/") + (f"?{parsed.query}" if parsed.query else ""))
+        # The longest matching rule wins, and "allow" wins a tie
+        hits = [(len(path), allow) for allow, path in rules if self._matches(path, target)]
+        return max(hits)[1] if hits else True
+
+    @staticmethod
+    def _matches(path: str, target: str) -> bool:
+        ends = path.endswith("$")
+        pattern = ".*".join(re.escape(part) for part in path.removesuffix("$").split("*"))
+        return re.match(pattern + ("$" if ends else ""), target, flags=re.DOTALL) is not None
+
+
 class DomainPolitenessGate:
     """Coordinates robots.txt checks, global concurrency, and per-domain delays."""
 
@@ -102,7 +140,7 @@ class DomainPolitenessGate:
         self.domain_delay_seconds = domain_delay_seconds
         self._domain_locks: dict[str, asyncio.Lock] = {}
         self._last_request_ts: dict[str, float] = {}
-        self._robots_cache: dict[str, Optional[RobotFileParser]] = {}
+        self._robots_cache: dict[str, Optional[RobotsRules]] = {}
         self._robots_locks: dict[str, asyncio.Lock] = {}
 
     def _get_domain_lock(self, domain: str) -> asyncio.Lock:
@@ -124,8 +162,7 @@ class DomainPolitenessGate:
 
         async with self._robots_locks.setdefault(origin, asyncio.Lock()):
             if origin not in self._robots_cache:
-                parser: Optional[RobotFileParser] = RobotFileParser()
-                parser.set_url(robots_url)
+                parser: Optional[RobotsRules] = RobotsRules()
                 try:
                     resp = await client.get(
                         robots_url,
@@ -134,15 +171,13 @@ class DomainPolitenessGate:
                         follow_redirects=True,
                     )
                     if resp.status_code == 200:
-                        parser.parse(resp.text.splitlines())
+                        parser = RobotsRules(resp.text)
                     elif resp.status_code in (401, 403):
                         # Treat forbidden robots.txt conservatively as disallowed? Usually 404 = allow all; 403 on robots.txt = block
                         parser = None
-                    else:
-                        parser.parse([])
                 except Exception:
                     # Network timeout on robots.txt -> assume allowed unless target itself fails
-                    parser.parse([])
+                    pass
                 self._robots_cache[origin] = parser
 
             cached_parser = self._robots_cache[origin]

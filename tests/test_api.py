@@ -87,5 +87,5 @@ def test_exports_and_cli_sites():
     runner = CliRunner()
     res = runner.invoke(cli, ["sites", "--region", "India", "--access", "api,rss,auto"])
     assert res.exit_code == 0
-    assert "Internshala" in res.stdout
+    assert "Freshersworld" in res.stdout
 
