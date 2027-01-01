@@ -31,6 +31,7 @@ class JobListing(BaseModel):
     official_url: Optional[str] = None
     attribution_html: Optional[str] = None
     language: Optional[str] = None
+    remote_allowed_countries: list[str] = Field(default_factory=list)
 
 
 class ExperienceReq(BaseModel):
@@ -117,7 +118,9 @@ class JobRequirements(BaseModel):
     not_mentioned: list[str] = Field(default_factory=list)
     evidence_quotes: list[EvidenceQuote] = Field(default_factory=list)
     extraction_confidence: Literal["high", "medium", "low"] = "medium"
+    scam_indicators: list[str] = Field(default_factory=list)
     extraction_failed: bool = False
+    extraction_error: Optional[str] = None
     raw_text_fallback: Optional[str] = None
 
 

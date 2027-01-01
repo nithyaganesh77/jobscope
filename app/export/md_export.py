@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
+from app.export.csv_export import format_skills
 from app.models.job import JobRecord
+
+
+def _cell(text: str) -> str:
+    return (text or "").replace("|", "\\|").replace("\n", " ")
 
 
 def export_markdown(records: list[JobRecord]) -> str:
@@ -20,7 +25,7 @@ def export_markdown(records: list[JobRecord]) -> str:
         loc = ", ".join(r.location) or r.country or "—"
         new_tag = "NEW" if rec.is_new else ""
         lines.append(
-            f"| {e.verdict.value} | {e.skills_match_percent}% | {r.company} | {r.job_title} | {loc} | {r.work_authorization.visa_sponsorship} | {new_tag} | [Apply]({r.apply_url}) |"
+            f"| {e.verdict.value} | {format_skills(e.skills_match_percent)}% | {_cell(r.company)} | {_cell(r.job_title)} | {_cell(loc)} | {r.work_authorization.visa_sponsorship} | {new_tag} | [Apply]({r.apply_url}) |"
         )
     lines.append("")
     for rec in records:

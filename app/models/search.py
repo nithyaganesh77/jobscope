@@ -34,6 +34,7 @@ class ExperienceLevel(str, Enum):
 
 DEFAULT_EXCLUDE_KEYWORDS = [
     "Senior",
+    "Sr",
     "Lead",
     "Principal",
     "Staff",
@@ -56,6 +57,7 @@ class SearchRequest(BaseModel):
     remote_open_to_my_country: bool = True
     visa_sponsorship_required: bool = False
     job_type: JobType = JobType.ANY
+    job_types: list[JobType] = Field(default_factory=list)
     experience_level: ExperienceLevel = ExperienceLevel.ANY
     posted_within_days: Optional[int] = None
     keywords_must: list[str] = Field(default_factory=list)
@@ -64,6 +66,12 @@ class SearchRequest(BaseModel):
     max_jobs_per_site: int = Field(default=10, ge=1, le=100)
     max_pages_per_site: int = Field(default=3, ge=1, le=10)
     use_profile: bool = True
+
+    def wanted_job_types(self) -> set[str]:
+        """Selected job types as plain strings; an empty set means any type."""
+        chosen = {t.value for t in (*self.job_types, self.job_type)}
+        chosen.discard(JobType.ANY.value)
+        return chosen
 
 
 class SiteHealth(BaseModel):
@@ -91,7 +99,9 @@ class ProgressEvent(BaseModel):
 class RunSummary(BaseModel):
     run_id: str
     created_at: datetime
-    status: str  # running | completed | failed
+    status: str  # running | completed | cancelled | failed
+    error: Optional[str] = None
+    extraction_failures: int = 0
     roles: list[str] = Field(default_factory=list)
     preset: Optional[str] = None
     total_found: int = 0

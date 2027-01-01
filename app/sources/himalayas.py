@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import json
-from typing import Optional
+from datetime import datetime, timezone
+from typing import Any, Optional
 
 import httpx
 
@@ -12,6 +13,13 @@ from app.crawler.permission import DomainPolitenessGate
 from app.models.job import JobListing
 from app.sources.base import BaseSource
 from app.storage.cache import HttpCache
+
+
+def _iso_date(epoch: Any) -> Optional[str]:
+    """The API gives dates as Unix seconds."""
+    if not isinstance(epoch, (int, float)) or epoch <= 0:
+        return None
+    return datetime.fromtimestamp(epoch, tz=timezone.utc).isoformat()
 
 
 class HimalayasSource(BaseSource):
@@ -43,12 +51,14 @@ class HimalayasSource(BaseSource):
                     title=item.get("title") or "",
                     company=item.get("companyName") or "",
                     location=loc,
+                    remote_allowed_countries=[] if item.get("isWorldwide") else [n for n in loc_names if n],
                     url=url,
                     apply_url=app_link or url,
                     source_site="Himalayas",
                     source_site_id=173,
                     source_url=url,
                     job_id=str(guid) if guid else None,
+                    posted_date=_iso_date(item.get("pubDate")),
                     work_mode="remote",
                     job_type=job_type,
                     snippet=item.get("excerpt") or "",

@@ -25,11 +25,12 @@ pip install -r requirements.txt
 python -m playwright install chromium
 copy .env.example .env
 copy profile.example.yaml profile.yaml
-uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
-pytest -q
+python -m jobscope serve
 ```
 
-Open `http://127.0.0.1:8000` in your browser.
+This opens `http://127.0.0.1:8000` in your browser. `HOST` and `PORT` in `.env` change the address. Run the tests with `pytest -q`.
+
+> Don't use `uvicorn --reload` for searches on Windows. Reload mode uses an event loop that can't start the crawler's browser, so sites that need JavaScript return few or no jobs.
 
 ---
 
@@ -40,7 +41,7 @@ Add at least one LLM key (`GEMINI_API_KEY` or `GROQ_API_KEY`) to `.env`. Job-sit
 | Env Variable(s) | Site Unlocked | Signup / Docs URL | Notes |
 | :--- | :--- | :--- | :--- |
 | `GEMINI_API_KEY` | Primary LLM (`gemini-2.5-flash`) | https://aistudio.google.com/ | Free tier available |
-| `GROQ_API_KEY` | Fallback LLM (`llama-3.3-70b-versatile`) | https://console.groq.com/ | Free tier available |
+| `GROQ_API_KEY` | Fallback LLM (`openai/gpt-oss-120b`) | https://console.groq.com/ | Free tier available |
 | `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` | Adzuna (IN, GB, US, DE, AU, CA, SG) | https://developer.adzuna.com/ | Free developer tier |
 | `JOOBLE_API_KEY` | Jooble (Global) | https://jooble.org/api/about | Free partner key |
 | `CAREERJET_AFFID` | Careerjet (Global) | https://www.careerjet.com/partners/api/ | Free affiliate ID |
@@ -56,13 +57,14 @@ Add at least one LLM key (`GEMINI_API_KEY` or `GROQ_API_KEY`) to `.env`. Job-sit
 ## Usage (UI & CLI)
 
 ### Web UI
-- **Search & Results**: Pick presets or individual sites, add custom ATS URLs, enter roles and filters, watch live SSE progress, inspect results in the table/drawer, open manual deep links, and export CSV/JSON/TXT/MD.
-- **Paste JD**: Paste any job description text or single job URL for instant extraction + eligibility check.
-- **Sites (210)**: Filter all 210 sites, inspect last run health, and save `access`/`notes` overrides to `config/sites.overrides.yaml`.
-- **History & Profile**: Re-run past searches, track `NEW` jobs, and edit `profile.yaml`.
+- **Jobs**: Pick where to search, add company careers pages, set roles and filters, and watch progress. Each result says why you do or don't qualify. Save, mark as applied, hide or export jobs. Jobs the AI could not read are listed as "Not analysed" with the reason and a **Try again** button.
+- **Check a job**: Paste any job description text or single job URL for instant extraction + eligibility check.
+- **Sites**: Filter all 210 sites, see how each last search went, and save `access`/`notes` overrides to `config/sites.overrides.yaml`.
+- **History** and **Profile**: Repeat past searches, and edit `profile.yaml`.
 
 ### CLI
 ```powershell
+python -m jobscope serve
 python -m jobscope sites --region India --access api,rss,auto
 python -m jobscope search --preset india --roles "AI Engineer,ML Engineer" --exp fresher --job-type full-time,internship --max-jobs 40 --out results
 python -m jobscope search --sites 8,15,16,167,169,177 --roles "AI Engineer" --remote --visa
@@ -96,6 +98,8 @@ python -m jobscope extract --file jd.txt
 
 - **Respects `robots.txt` and Terms of Service**: Sites marked `manual` in `config/sites.yaml` (e.g., LinkedIn, Indeed, Glassdoor, Naukri, Instahyre, Foundit) are **never** fetched automatically — JobScope generates pre-filled search links (`Open search on <site>`) and pairs them with **Paste JD**.
 - **No Anti-Bot Evasion**: JobScope uses an honest User-Agent (`JobScope/1.0`), enforces per-domain delays (`2s`), and immediately stops and falls back to manual on HTTP `401`/`403`/`429`, login walls, or CAPTCHAs.
+- **Search limits**: API sites are searched for your first 5 roles and 3 cities. Sites that have to be opened in a browser are searched for your first 2 roles.
+- **AI limits**: When a provider is rate limited, JobScope waits and tries the other one. A provider with a retired model, a rejected key or a used-up daily limit is skipped for 10 minutes.
 - **Limitations**: Unauthenticated public APIs (e.g., Remotive, Remote OK) have rate limits and are cached for 6 hours in SQLite. Eligibility accuracy depends on fields explicitly present in the posting and your `profile.yaml`.
 
 ---

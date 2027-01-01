@@ -121,8 +121,9 @@ sites:
   country: India
   category: job_board
   lang: en
-  access: auto
-  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+  access: manual
+  deep_link: https://internshala.com/jobs/{q_slug}-jobs-in-{loc_slug}/
+  notes: terms disallow automated access; open search link + Paste JD
 - id: 12
   name: Instahyre
   url: https://instahyre.com
@@ -159,8 +160,9 @@ sites:
   country: India
   category: job_board
   lang: en
-  access: auto
-  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+  access: manual
+  deep_link: https://cutshort.io/jobs/{q_slug}-jobs-in-{loc_slug}
+  notes: terms disallow automated access; open search link + Paste JD
 - id: 16
   name: Hirist
   url: https://hirist.tech
@@ -334,8 +336,9 @@ sites:
   country: United States
   category: job_board
   lang: en
-  access: auto
-  notes: robots.txt + terms check at runtime; generic crawler; stop on login/CAPTCHA/403
+  access: manual
+  deep_link: https://builtin.com/jobs?search={q}
+  notes: robots.txt disallows automated search; open search link + Paste JD
 - id: 35
   name: USAJOBS
   url: https://usajobs.gov

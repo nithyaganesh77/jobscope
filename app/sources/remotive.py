@@ -33,6 +33,7 @@ class RemotiveSource(BaseSource):
                     title=item.get("title") or "",
                     company=item.get("company_name") or "",
                     location=item.get("candidate_required_location") or "Worldwide",
+                    remote_allowed_countries=[item["candidate_required_location"]] if item.get("candidate_required_location") else [],
                     url=url,
                     apply_url=url,
                     source_site="Remotive",

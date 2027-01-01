@@ -11,29 +11,9 @@ from bs4 import BeautifulSoup
 from app.ats.detect import detect_ats
 from app.crawler.permission import DomainPolitenessGate
 from app.models.job import JobListing
+from app.pipeline.employer import is_employer_url, is_job_board_url
 from app.pipeline.fetch import FetchResult, polite_fetch
 from app.storage.cache import HttpCache
-
-_AGGREGATOR_DOMAINS = (
-    "adzuna.",
-    "jooble.",
-    "careerjet.",
-    "remoteok.com",
-    "remotive.com",
-    "weworkremotely.com",
-    "workingnomads.com",
-    "himalayas.app",
-    "reliefweb.int",
-    "talent.com",
-    "whatjobs.com",
-    "reed.co.uk",
-)
-
-
-def _is_aggregator_url(url: str) -> bool:
-    host = urlparse(url).netloc.lower()
-    return any(agg in host for agg in _AGGREGATOR_DOMAINS)
-
 
 def _find_outbound_employer_link(html: str, base_url: str) -> Optional[str]:
     soup = BeautifulSoup(html or "", "lxml")
@@ -45,7 +25,7 @@ def _find_outbound_employer_link(html: str, base_url: str) -> Optional[str]:
         if parsed.scheme not in ("http", "https"):
             continue
         host = parsed.netloc.lower()
-        if not host or host == base_host or _is_aggregator_url(abs_url):
+        if not host or host == base_host or is_job_board_url(abs_url):
             continue
         text = a.get_text(" ", strip=True).lower()
         if detect_ats(abs_url) or any(w in text for w in ("apply", "company site", "original", "employer", "careers")):
@@ -85,8 +65,8 @@ async def follow_to_official_posting(
 
     final_url = res.final_url or target_url
 
-    # Check if redirected off aggregator onto an employer domain or ATS
-    if not _is_aggregator_url(final_url) or detect_ats(final_url, res.body):
+    # The link led (or redirected) to the employer's own page
+    if is_employer_url(final_url, listing.company):
         updated = listing.model_copy(
             update={
                 "official_url": final_url,
@@ -96,20 +76,21 @@ async def follow_to_official_posting(
         )
         return updated, res.body
 
-    # Look for outbound employer link on the aggregator page
+    # Look for the employer's link on the job board page
     outbound = _find_outbound_employer_link(res.body, final_url)
     if outbound:
         out_res = await polite_fetch(outbound, client, gate, cache=cache, allow_playwright_fallback=True)
-        if not out_res.blocked and out_res.status_code == 200 and out_res.body:
-            off_url = out_res.final_url or outbound
+        off_url = out_res.final_url or outbound
+        if (
+            not out_res.blocked
+            and out_res.status_code == 200
+            and out_res.body
+            and is_employer_url(off_url, listing.company)
+        ):
             updated = listing.model_copy(
-                update={
-                    "official_url": off_url,
-                    "verified_on_employer_site": not _is_aggregator_url(off_url),
-                    "apply_url": off_url,
-                }
+                update={"official_url": off_url, "verified_on_employer_site": True, "apply_url": off_url}
             )
             return updated, out_res.body
 
-    # Stayed on aggregator
+    # No confirmed employer page, so the listing stays unverified
     return listing, res.body if len(res.body) > len(listing.raw_description or "") else (listing.raw_description or res.body)

@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from typing import Optional
 
 from rapidfuzz import fuzz
@@ -12,69 +13,54 @@ from rapidfuzz import fuzz
 from app.llm.base import LLMProvider
 from app.llm.prompts import TITLE_CHECK_SYSTEM_PROMPT
 from app.models.job import JobListing, JobRequirements
-from app.models.search import ExperienceLevel, JobType, SearchRequest, WorkMode
+from app.models.search import ExperienceLevel, SearchRequest, WorkMode
+from app.pipeline.geo import explicitly_closed_to, matches_location, normalize_country, open_to_country
 
 
 def _parse_posted_days(posted_date: Optional[str]) -> Optional[int]:
     if not posted_date:
         return None
     s = posted_date.strip()
-    m = re.search(r"(\d+)\s+day", s.lower())
+    low = s.lower()
+    m = re.search(r"(\d+)\+?\s+(day|week|month)", low)
     if m:
-        return int(m.group(1))
-    if "today" in s.lower() or "just now" in s.lower() or "hour" in s.lower():
+        return int(m.group(1)) * {"day": 1, "week": 7, "month": 30}[m.group(2)]
+    if "yesterday" in low:
+        return 1
+    if "today" in low or "just now" in low or "hour" in low or "minute" in low:
         return 0
     try:
         dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
-        if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=timezone.utc)
-        return max(0, (datetime.now(timezone.utc) - dt).days)
-    except Exception:
-        return None
+    except ValueError:
+        try:
+            dt = parsedate_to_datetime(s)  # RSS dates
+        except (TypeError, ValueError):
+            return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return max(0, (datetime.now(timezone.utc) - dt).days)
 
 
-def _is_remote_restricted_other_country(location_text: str, home_country: str) -> bool:
-    """Detect explicit remote restrictions like 'US only' or 'EU only'."""
-    low = (location_text or "").lower()
-    home = (home_country or "india").lower()
-    if any(w in low for w in ("worldwide", "anywhere", "global", home)):
-        return False
-    restriction_patterns = (
-        r"\bus\s+only\b",
-        r"\busa\s+only\b",
-        r"\bunited states\s+only\b",
-        r"\beu\s+only\b",
-        r"\beurope\s+only\b",
-        r"\buk\s+only\b",
-        r"\bcanada\s+only\b",
-        r"\bnorth america\s+only\b",
-        r"\bemea\s+only\b",
-        r"\blatam\s+only\b",
-        r"\bapac\s+only\b",
-    )
-    if any(re.search(pat, low) for pat in restriction_patterns):
-        if "apac" in low and home in ("india", "singapore", "australia", "japan"):
-            return False
-        return True
-    return False
+def _closed_to_home(job: JobListing, home_country: str) -> bool:
+    """A remote job whose allowed places leave out the user's country."""
+    allowed = open_to_country(job.remote_allowed_countries, home_country)
+    if allowed is not None:
+        return not allowed
+    return explicitly_closed_to(f"{job.location}\n{job.title}", home_country)
+
+
+def _has_keyword(text: str, keyword: str) -> bool:
+    """Whole-word match, so 'intern' does not hit 'International'. Handles keywords like 'C++' and '8+ years'."""
+    k = (keyword or "").strip().lower()
+    return bool(k) and re.search(rf"(?<!\w){re.escape(k)}(?!\w)", (text or "").lower()) is not None
 
 
 def _matches_exclude_keywords(text: str, excludes: list[str]) -> bool:
-    low = (text or "").lower()
-    for kw in excludes:
-        k = (kw or "").strip().lower()
-        if not k:
-            continue
-        if re.search(rf"\b{re.escape(k)}\b", low) or k in low:
-            return True
-    return False
+    return any(_has_keyword(text, kw) for kw in excludes)
 
 
 def _matches_must_keywords(text: str, musts: list[str]) -> bool:
-    if not musts:
-        return True
-    low = (text or "").lower()
-    return all((kw or "").strip().lower() in low for kw in musts if kw and kw.strip())
+    return all(_has_keyword(text, kw) for kw in musts if kw and kw.strip())
 
 
 _GENERIC_ROLE_WORDS = {
@@ -100,6 +86,9 @@ _GENERIC_ROLE_WORDS = {
 
 def _score_title_against_role(title_low: str, role_low: str) -> float:
     """Compute title match score requiring domain-token overlap when a role uses generic suffixes."""
+    # "AI Engineer, Platform": punctuation must not hide a word from the fuzzy match
+    title_low = " ".join(re.findall(r"[^\W_]+", title_low))
+    role_low = " ".join(re.findall(r"[^\W_]+", role_low))
     title_tokens = set(re.findall(r"[a-z0-9]+", title_low))
     role_tokens = set(re.findall(r"[a-z0-9]+", role_low))
     domain_tokens = role_tokens - _GENERIC_ROLE_WORDS
@@ -128,6 +117,7 @@ async def filter_listings(
     kept_confident: list[JobListing] = []
     borderline: list[JobListing] = []
 
+    wanted_types = request.wanted_job_types()
     role_terms_low = [r.lower() for r in role_terms if r and r.strip()]
 
     for job in listings:
@@ -136,24 +126,28 @@ async def filter_listings(
             continue
 
         # 1. Exclude keywords check
-        combined_meta = f"{title} {job.snippet or ''}"
         if _matches_exclude_keywords(title, request.keywords_exclude):
             continue
-        if request.keywords_must and not _matches_must_keywords(combined_meta, request.keywords_must):
+        # A title alone can't prove a keyword is missing; those jobs are checked again after the page is read
+        if job.raw_description and not _matches_must_keywords(f"{title} {job.raw_description}", request.keywords_must):
             continue
 
         # 2. Metadata filters
         if request.work_mode != WorkMode.ANY and job.work_mode and job.work_mode != request.work_mode.value:
             continue
-        if request.job_type != JobType.ANY and job.job_type and job.job_type != request.job_type.value:
+        if wanted_types and job.job_type and job.job_type not in wanted_types:
             continue
         if request.posted_within_days is not None:
             age = _parse_posted_days(job.posted_date)
             if age is not None and age > request.posted_within_days:
                 continue
         if request.remote_open_to_my_country and (job.work_mode == "remote" or "remote" in (job.location or "").lower()):
-            if _is_remote_restricted_other_country(f"{job.location} {job.title} {job.snippet}", home_country):
+            if _closed_to_home(job, home_country):
                 continue
+        if not matches_location(
+            job.location, job.country, request.locations, request.countries, is_remote=job.work_mode == "remote"
+        ):
+            continue
 
         # 3. Title similarity via rapidfuzz token_set_ratio (with domain alignment check)
         title_low = title.lower()
@@ -186,33 +180,54 @@ async def filter_listings(
     return kept_confident[:limit]
 
 
+# Lowest and highest years of experience each choice should show
+_EXPERIENCE_RANGE = {
+    ExperienceLevel.FRESHER: (None, 1),
+    ExperienceLevel.MID_JUNIOR: (1, 3),
+    ExperienceLevel.MID: (3, 5),
+}
+
+
 def passes_post_extraction_filters(
     req: JobRequirements,
     request: SearchRequest,
     home_country: str = "India",
+    raw_text: str = "",
 ) -> bool:
     """Re-check search filters against full extracted JobRequirements."""
     if _matches_exclude_keywords(req.job_title, request.keywords_exclude):
         return False
     if request.work_mode != WorkMode.ANY and req.work_mode and req.work_mode != request.work_mode.value:
         return False
-    if request.job_type != JobType.ANY and req.job_type and req.job_type != request.job_type.value:
+    wanted_types = request.wanted_job_types()
+    if wanted_types and req.job_type and req.job_type not in wanted_types:
+        return False
+    if raw_text and not _matches_must_keywords(f"{req.job_title} {raw_text}", request.keywords_must):
+        return False
+    if request.posted_within_days is not None:
+        age = _parse_posted_days(req.posted_date)
+        if age is not None and age > request.posted_within_days:
+            return False
+    if not matches_location(
+        ", ".join(req.location), req.country, request.locations, request.countries, is_remote=req.work_mode == "remote"
+    ):
         return False
 
-    if request.experience_level != ExperienceLevel.ANY and req.experience.min_years is not None:
-        if request.experience_level == ExperienceLevel.FRESHER and req.experience.min_years > 2:
-            return False
-        if request.experience_level == ExperienceLevel.MID_JUNIOR and req.experience.min_years > 4:
-            return False
+    low, high = _EXPERIENCE_RANGE.get(request.experience_level, (None, None))
+    if high is not None and req.experience.min_years is not None and req.experience.min_years > high:
+        return False
+    if low is not None and req.experience.max_years is not None and req.experience.max_years < low:
+        return False
 
     if request.remote_open_to_my_country and req.work_mode == "remote":
-        allowed = [c.lower() for c in req.work_authorization.remote_allowed_countries]
-        if allowed and not any(tok in allowed for tok in ("worldwide", "global", "anywhere", home_country.lower())):
+        if open_to_country(req.work_authorization.remote_allowed_countries, home_country) is False:
+            return False
+        if explicitly_closed_to(", ".join(req.location), home_country):
             return False
 
     if request.visa_sponsorship_required:
-        job_country = (req.country or "").strip().lower()
-        if job_country and job_country != home_country.lower():
+        job_country = normalize_country(req.country)
+        if job_country and job_country != normalize_country(home_country):
             if req.work_authorization.visa_sponsorship == "not_offered":
                 return False
 

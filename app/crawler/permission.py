@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+import re
 import time
 from dataclasses import dataclass
 from typing import Optional
-from urllib.parse import urlparse
-from urllib.robotparser import RobotFileParser
+from urllib.parse import unquote, urlparse
 
 import httpx
 
@@ -47,6 +47,15 @@ _LOGIN_MARKERS = (
 )
 
 
+def _visible_text(body: str) -> str:
+    stripped = re.sub(r"(?is)<(script|style|noscript|template)\b.*?</\1>", " ", body or "")
+    return re.sub(r"\s+", " ", re.sub(r"(?s)<[^>]+>", " ", stripped)).strip()
+
+
+# A challenge page shows almost nothing else. Ordinary job pages embed reCAPTCHA in their apply form.
+_CHALLENGE_PAGE_MAX_TEXT = 1200
+
+
 def detect_block(
     status_code: Optional[int],
     body: str = "",
@@ -66,7 +75,7 @@ def detect_block(
     lower = (body or "").lower()
     url_lower = (final_url or "").lower()
 
-    if any(m in lower for m in _CAPTCHA_MARKERS):
+    if any(m in lower for m in _CAPTCHA_MARKERS) and len(_visible_text(body)) < _CHALLENGE_PAGE_MAX_TEXT:
         return BlockDetection(True, "anti-bot challenge", "CAPTCHA / anti-bot verification page detected")
 
     if any(m in lower for m in _LOGIN_MARKERS) or "/login" in url_lower or "/signin" in url_lower:
@@ -75,6 +84,45 @@ def detect_block(
             return BlockDetection(True, "login required", "Login wall detected")
 
     return BlockDetection(False, "ok", "")
+
+
+class RobotsRules:
+    """robots.txt rules (RFC 9309), including the '*' and '$' wildcards that Python's own parser ignores."""
+
+    def __init__(self, text: str = ""):
+        self._groups: dict[str, list[tuple[bool, str]]] = {}
+        agents: list[str] = []
+        in_rules = False
+        for raw in text.splitlines():
+            key, sep, value = raw.split("#", 1)[0].partition(":")
+            key, value = key.strip().lower(), value.strip()
+            if not sep:
+                continue
+            if key == "user-agent":
+                if in_rules:
+                    agents, in_rules = [], False
+                agents.append(value.lower())
+                self._groups.setdefault(value.lower(), [])
+            elif key in ("allow", "disallow"):
+                in_rules = True
+                if value:
+                    for agent in agents:
+                        self._groups[agent].append((key == "allow", unquote(value)))
+
+    def can_fetch(self, user_agent: str, url: str) -> bool:
+        name = user_agent.split("/")[0].strip().lower()
+        rules = self._groups.get(name, self._groups.get("*", []))
+        parsed = urlparse(url)
+        target = unquote((parsed.path or "/") + (f"?{parsed.query}" if parsed.query else ""))
+        # The longest matching rule wins, and "allow" wins a tie
+        hits = [(len(path), allow) for allow, path in rules if self._matches(path, target)]
+        return max(hits)[1] if hits else True
+
+    @staticmethod
+    def _matches(path: str, target: str) -> bool:
+        ends = path.endswith("$")
+        pattern = ".*".join(re.escape(part) for part in path.removesuffix("$").split("*"))
+        return re.match(pattern + ("$" if ends else ""), target, flags=re.DOTALL) is not None
 
 
 class DomainPolitenessGate:
@@ -92,8 +140,8 @@ class DomainPolitenessGate:
         self.domain_delay_seconds = domain_delay_seconds
         self._domain_locks: dict[str, asyncio.Lock] = {}
         self._last_request_ts: dict[str, float] = {}
-        self._robots_cache: dict[str, Optional[RobotFileParser]] = {}
-        self._robots_lock = asyncio.Lock()
+        self._robots_cache: dict[str, Optional[RobotsRules]] = {}
+        self._robots_locks: dict[str, asyncio.Lock] = {}
 
     def _get_domain_lock(self, domain: str) -> asyncio.Lock:
         if domain not in self._domain_locks:
@@ -112,10 +160,9 @@ class DomainPolitenessGate:
         origin = f"{parsed.scheme}://{parsed.netloc}"
         robots_url = f"{origin}/robots.txt"
 
-        async with self._robots_lock:
+        async with self._robots_locks.setdefault(origin, asyncio.Lock()):
             if origin not in self._robots_cache:
-                parser: Optional[RobotFileParser] = RobotFileParser()
-                parser.set_url(robots_url)
+                parser: Optional[RobotsRules] = RobotsRules()
                 try:
                     resp = await client.get(
                         robots_url,
@@ -124,15 +171,13 @@ class DomainPolitenessGate:
                         follow_redirects=True,
                     )
                     if resp.status_code == 200:
-                        parser.parse(resp.text.splitlines())
+                        parser = RobotsRules(resp.text)
                     elif resp.status_code in (401, 403):
                         # Treat forbidden robots.txt conservatively as disallowed? Usually 404 = allow all; 403 on robots.txt = block
                         parser = None
-                    else:
-                        parser.parse([])
                 except Exception:
                     # Network timeout on robots.txt -> assume allowed unless target itself fails
-                    parser.parse([])
+                    pass
                 self._robots_cache[origin] = parser
 
             cached_parser = self._robots_cache[origin]

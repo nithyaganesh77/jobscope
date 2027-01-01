@@ -35,7 +35,7 @@ class HttpCache:
         with self.db._lock:
             with self.db._connect() as conn:
                 row = conn.execute(
-                    "SELECT url, status_code, content_type, body, fetched_at, ttl_hours FROM http_cache WHERE url_hash = ?",
+                    "SELECT url, final_url, status_code, content_type, body, fetched_at, ttl_hours FROM http_cache WHERE url_hash = ?",
                     (h,),
                 ).fetchone()
         if not row:
@@ -45,7 +45,7 @@ class HttpCache:
         if datetime.now(timezone.utc) - fetched_at > timedelta(hours=effective_ttl):
             return None
         return CachedResponse(
-            url=row["url"],
+            url=row["final_url"] or row["url"],
             status_code=int(row["status_code"]),
             content_type=row["content_type"] or "",
             body=row["body"],
@@ -59,6 +59,7 @@ class HttpCache:
         body: str,
         content_type: str = "text/html",
         ttl_hours: Optional[int] = None,
+        final_url: Optional[str] = None,
     ) -> None:
         h = url_hash(key_url)
         now = datetime.now(timezone.utc).isoformat()
@@ -67,14 +68,15 @@ class HttpCache:
             with self.db._connect() as conn:
                 conn.execute(
                     """
-                    INSERT INTO http_cache (url_hash, url, status_code, content_type, body, fetched_at, ttl_hours)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    INSERT INTO http_cache (url_hash, url, final_url, status_code, content_type, body, fetched_at, ttl_hours)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(url_hash) DO UPDATE SET
+                        final_url=excluded.final_url,
                         status_code=excluded.status_code,
                         content_type=excluded.content_type,
                         body=excluded.body,
                         fetched_at=excluded.fetched_at,
                         ttl_hours=excluded.ttl_hours
                     """,
-                    (h, key_url, status_code, content_type, body, now, ttl),
+                    (h, key_url, final_url, status_code, content_type, body, now, ttl),
                 )

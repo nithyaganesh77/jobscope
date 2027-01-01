@@ -4,8 +4,18 @@ from __future__ import annotations
 
 import csv
 import io
+from typing import Optional
 
 from app.models.job import JobRecord
+
+
+def _safe(value: object) -> object:
+    """Stop Excel from running posting text that starts like a formula."""
+    return f"'{value}" if isinstance(value, str) and value[:1] in ("=", "+", "-", "@", "\t") else value
+
+
+def format_skills(percent: Optional[float]) -> str:
+    return "n/a" if percent is None else f"{percent:g}"
 
 
 def export_csv(records: list[JobRecord]) -> str:
@@ -33,6 +43,7 @@ def export_csv(records: list[JobRecord]) -> str:
             "Sites Found On",
             "Apply URL",
             "Official URL",
+            "Analysis Error",
         ]
     )
     for rec in records:
@@ -46,10 +57,9 @@ def export_csv(records: list[JobRecord]) -> str:
             edu_parts.append("/".join(r.education.degrees))
         if r.education.graduation_years:
             edu_parts.append("Batch " + ",".join(str(y) for y in r.education.graduation_years))
-        writer.writerow(
-            [
+        row = [
                 e.verdict.value,
-                e.skills_match_percent,
+                format_skills(e.skills_match_percent),
                 r.company,
                 r.job_title,
                 "; ".join(r.location),
@@ -67,6 +77,7 @@ def export_csv(records: list[JobRecord]) -> str:
                 "; ".join(rec.sites_found_on),
                 r.apply_url,
                 r.official_url or "",
+                r.extraction_error or "",
             ]
-        )
+        writer.writerow([_safe(v) for v in row])
     return "\ufeff" + buf.getvalue()

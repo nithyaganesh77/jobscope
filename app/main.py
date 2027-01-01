@@ -40,7 +40,9 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         ensure_profile_file(cfg)
+        db.fail_interrupted_runs()
         yield
+        await manager.shutdown()
 
     application = FastAPI(title="JobScope v2", version="2.0.0", lifespan=lifespan)
     db = Database(cfg.DB_PATH)
@@ -141,6 +143,31 @@ def create_app(
                 yield {"event": "progress", "data": chunk}
 
         return EventSourceResponse(event_gen())
+
+    @application.post("/api/runs/{run_id}/cancel")
+    async def api_cancel_run(run_id: str):
+        return {"cancelled": await manager.cancel_run(run_id)}
+
+    @application.post("/api/runs/{run_id}/retry")
+    async def api_retry_failed(run_id: str):
+        try:
+            summary, jobs = await manager.retry_failed(run_id, llm=application.state.llm_override)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="Run not found") from exc
+        except LLMConfigurationError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        return {"summary": summary.model_dump(mode="json"), "jobs": [j.model_dump(mode="json") for j in jobs]}
+
+    @application.get("/api/status")
+    async def api_status():
+        models = []
+        if cfg.GEMINI_API_KEY.strip():
+            models.append({"provider": "Gemini", "model": cfg.LLM_MODEL})
+        if cfg.GROQ_API_KEY.strip():
+            models.append({"provider": "Groq", "model": cfg.GROQ_MODEL})
+        if cfg.LLM_PROVIDER.strip().lower() == "groq":
+            models.reverse()
+        return {"llm_ready": bool(models) or application.state.llm_override is not None, "models": models}
 
     @application.get("/api/runs")
     async def api_list_runs():

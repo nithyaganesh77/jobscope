@@ -6,7 +6,7 @@ from typing import Any, Optional
 
 from pydantic import ValidationError
 
-from app.llm.base import LLMProvider
+from app.llm.base import LLMProvider, LLMUnavailableError, describe_llm_error
 from app.llm.prompts import EXTRACTION_SYSTEM_PROMPT, build_extraction_prompt
 from app.models.job import JobListing, JobRequirements
 from app.pipeline.clean import clean_html_to_text, detect_page_language
@@ -17,6 +17,7 @@ def _build_fallback_requirements(
     text: str,
     metadata: dict[str, Any],
     posting_language: str,
+    error: str = "",
 ) -> JobRequirements:
     return JobRequirements(
         company=metadata.get("company") or "Unknown",
@@ -29,12 +30,27 @@ def _build_fallback_requirements(
         apply_url=metadata.get("apply_url") or metadata.get("source_url") or "",
         country=metadata.get("country"),
         location=metadata.get("location") or [],
+        work_mode=metadata.get("work_mode"),
         posting_language=posting_language,
         extraction_confidence="low",
         extraction_failed=True,
+        extraction_error=error or "AI analysis failed",
         raw_text_fallback=text[:15000],
         not_mentioned=["all_fields_extraction_failed"],
     )
+
+
+def web_url(value: Any) -> str:
+    """Keep only http(s) links, so a 'javascript:' URL can never become an Apply button."""
+    url = str(value or "").strip()
+    return url if url.lower().startswith(("http://", "https://")) else ""
+
+
+def _evidence_texts(value: Any) -> list[str]:
+    """Evidence as plain strings. Models often answer with {field, quote} objects instead."""
+    items = value if isinstance(value, list) else [value]
+    texts = [(i.get("quote") or i.get("text")) if isinstance(i, dict) else i for i in items]
+    return [str(t).strip() for t in texts if t and str(t).strip()]
 
 
 def _coerce_extracted_dict(
@@ -45,15 +61,17 @@ def _coerce_extracted_dict(
     """Normalize common LLM JSON quirks (nulls for lists/objects/bools) before Pydantic validation."""
     data = dict(raw_json or {})
 
-    data.setdefault("source_site", metadata["source_site"])
-    data.setdefault("source_url", metadata["source_url"])
-    data.setdefault("apply_url", metadata["apply_url"])
-    if metadata.get("official_url") and not data.get("official_url"):
-        data["official_url"] = metadata["official_url"]
-    if metadata.get("verified_on_employer_site"):
-        data["verified_on_employer_site"] = True
-    elif data.get("verified_on_employer_site") is None:
-        data["verified_on_employer_site"] = bool(metadata.get("verified_on_employer_site", False))
+    # Where the job came from is known here. Posting text must not be able to change it through the model.
+    data["source_site"] = metadata["source_site"]
+    data["source_url"] = metadata["source_url"]
+    data["official_url"] = metadata.get("official_url")
+    data["verified_on_employer_site"] = bool(metadata.get("verified_on_employer_site"))
+    data["apply_url"] = metadata["apply_url"] or web_url(data.get("apply_url"))
+    data["job_id"] = metadata.get("job_id") or data.get("job_id")
+    if data["job_id"] is not None:
+        data["job_id"] = str(data["job_id"])
+    data.pop("extraction_failed", None)
+    data.pop("extraction_error", None)
 
     if not data.get("company"):
         data["company"] = metadata["company"] or "Unknown"
@@ -75,6 +93,7 @@ def _coerce_extracted_dict(
         "selection_process",
         "not_mentioned",
         "evidence_quotes",
+        "scam_indicators",
     )
     for lf in list_fields:
         val = data.get(lf)
@@ -83,6 +102,11 @@ def _coerce_extracted_dict(
         elif isinstance(val, str):
             data[lf] = [val] if val.strip() else []
 
+    # Single-text fields that models sometimes answer as a list of steps or options
+    for tf in ("how_to_apply", "bond_or_service_agreement", "country", "posted_date", "application_deadline"):
+        if isinstance(data.get(tf), list):
+            data[tf] = "; ".join(_evidence_texts(data[tf])) or None
+
     # Coerce nested object fields
     for obj_field in ("experience", "education", "work_authorization", "compensation"):
         val = data.get(obj_field)
@@ -90,11 +114,11 @@ def _coerce_extracted_dict(
             data[obj_field] = {}
 
     exp = data["experience"]
-    if isinstance(exp.get("evidence"), list):
-        exp["evidence"] = "; ".join(str(x) for x in exp["evidence"] if x) or None
+    exp["evidence"] = "; ".join(_evidence_texts(exp.get("evidence"))) or None
 
     edu = data["education"]
-    for lf in ("degrees", "branches", "graduation_years", "evidence"):
+    edu["evidence"] = _evidence_texts(edu.get("evidence"))
+    for lf in ("degrees", "branches", "graduation_years"):
         v = edu.get(lf)
         if v is None:
             edu[lf] = []
@@ -116,12 +140,23 @@ def _coerce_extracted_dict(
         wa["visa_sponsorship"] = "not_mentioned"
     if wa.get("relocation_support") not in ("yes", "no", "not_mentioned"):
         wa["relocation_support"] = "not_mentioned"
-    for lf in ("remote_allowed_countries", "evidence"):
-        v = wa.get(lf)
-        if v is None:
-            wa[lf] = []
-        elif isinstance(v, str):
-            wa[lf] = [v] if v.strip() else []
+    wa["evidence"] = _evidence_texts(wa.get("evidence"))
+    if isinstance(wa.get("citizenship_or_clearance"), list):
+        wa["citizenship_or_clearance"] = "; ".join(_evidence_texts(wa["citizenship_or_clearance"])) or None
+    allowed = wa.get("remote_allowed_countries")
+    if allowed is None:
+        wa["remote_allowed_countries"] = []
+    elif isinstance(allowed, str):
+        wa["remote_allowed_countries"] = [allowed] if allowed.strip() else []
+
+    if not wa["remote_allowed_countries"] and metadata.get("remote_allowed_countries"):
+        wa["remote_allowed_countries"] = list(metadata["remote_allowed_countries"])
+    if not data.get("work_mode") and metadata.get("work_mode"):
+        data["work_mode"] = metadata["work_mode"]
+    if not data["location"] and metadata.get("location"):
+        data["location"] = list(metadata["location"])
+    if not data.get("country") and metadata.get("country"):
+        data["country"] = metadata["country"]
 
     if data.get("language_requirements"):
         norm_langs = []
@@ -177,13 +212,16 @@ async def extract_requirements(
         "source_url": (listing.source_url or listing.url) if listing else source_url,
         "official_url": (listing.official_url if listing else None),
         "verified_on_employer_site": bool(listing.verified_on_employer_site) if listing else False,
-        "apply_url": (listing.apply_url or listing.url) if listing else source_url,
+        "apply_url": web_url((listing.apply_url or listing.url) if listing else source_url),
         "country": listing.country if listing else None,
         "location": [listing.location] if listing and listing.location else (jsonld.get("jobLocation", []) if jsonld else []),
         "posting_language": lang,
+        "work_mode": listing.work_mode if listing else None,
+        "remote_allowed_countries": listing.remote_allowed_countries if listing else [],
     }
 
     last_error: Optional[str] = None
+    failure = ""
     for attempt in range(2):
         user_prompt = build_extraction_prompt(
             text=cleaned_text,
@@ -199,7 +237,14 @@ async def extract_requirements(
             )
             normalized = _coerce_extracted_dict(raw_json, metadata, lang)
             return JobRequirements.model_validate(normalized)
-        except (ValidationError, Exception) as exc:
+        except ValidationError as exc:
             last_error = str(exc)
+            failure = "AI reply did not match the expected format"
+        except LLMUnavailableError as exc:
+            failure = str(exc)  # already retried across providers
+            break
+        except Exception as exc:
+            last_error = str(exc)
+            failure = f"AI {describe_llm_error(exc)[1]}"
 
-    return _build_fallback_requirements(cleaned_text, metadata, lang)
+    return _build_fallback_requirements(cleaned_text, metadata, lang, failure)

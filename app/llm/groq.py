@@ -18,10 +18,10 @@ class GroqProvider(LLMProvider):
 
     name = "groq"
 
-    def __init__(self, api_key: str, model: str = "llama-3.3-70b-versatile"):
+    def __init__(self, api_key: str, model: str = "openai/gpt-oss-120b"):
         self.api_key = api_key
         self.model = model
-        self._client = AsyncGroq(api_key=api_key)
+        self._client = AsyncGroq(api_key=api_key, max_retries=0)  # FallbackLLMProvider does the waiting
 
     async def generate_json(
         self,
