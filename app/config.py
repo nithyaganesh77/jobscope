@@ -29,7 +29,9 @@ class Settings(BaseSettings):
     GROQ_API_KEY: str = ""
     LLM_PROVIDER: str = "gemini"
     LLM_MODEL: str = "gemini-2.5-flash"
-    GROQ_MODEL: str = "llama-3.3-70b-versatile"
+    GROQ_MODEL: str = "openai/gpt-oss-120b"
+    LLM_CONCURRENCY: int = 2
+    LLM_TIMEOUT_SECONDS: float = 90.0
 
     # Job site API credentials
     ADZUNA_APP_ID: str = ""

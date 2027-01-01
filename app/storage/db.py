@@ -39,6 +39,7 @@ class Database:
                     CREATE TABLE IF NOT EXISTS http_cache (
                         url_hash TEXT PRIMARY KEY,
                         url TEXT NOT NULL,
+                        final_url TEXT,
                         status_code INTEGER NOT NULL,
                         content_type TEXT,
                         body TEXT NOT NULL,
@@ -98,6 +99,21 @@ class Database:
                     );
                     """
                 )
+                cols = {r["name"] for r in conn.execute("PRAGMA table_info(http_cache)")}
+                if "final_url" not in cols:
+                    conn.execute("ALTER TABLE http_cache ADD COLUMN final_url TEXT")
+
+    def fail_interrupted_runs(self) -> int:
+        """Close runs left as 'running' by a previous process that stopped."""
+        with self._lock:
+            with self._connect() as conn:
+                rows = conn.execute("SELECT summary_json FROM runs WHERE status = 'running'").fetchall()
+        for row in rows:
+            summary = RunSummary.model_validate_json(row["summary_json"])
+            self.save_run(
+                summary.model_copy(update={"status": "failed", "error": "JobScope was closed before this search finished."})
+            )
+        return len(rows)
 
     def save_run(self, summary: RunSummary) -> None:
         payload = summary.model_dump_json()
@@ -145,7 +161,7 @@ class Database:
                             run_id,
                             rec.fingerprint,
                             rec.eligibility.verdict.value,
-                            rec.eligibility.skills_match_percent,
+                            rec.eligibility.skills_match_percent or 0.0,
                             rec.model_dump_json(),
                         ),
                     )

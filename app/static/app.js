@@ -1,676 +1,666 @@
-// JobScope v2 Single-Page UI Controller
+'use strict';
 
-const state = {
-  sites: [],
-  presets: [],
-  selectedSiteIds: new Set(),
-  activePreset: null,
-  currentRunId: null,
-  currentJobs: [],
-  verdictFilter: 'all',
-  profile: null,
-  eventSource: null,
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+/** Only ordinary web links may become an href. */
+const href = (v) => (/^https?:\/\//i.test(String(v ?? '')) ? esc(v) : '');
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+const store = {
+  get(key, fallback) {
+    try { return JSON.parse(localStorage.getItem(`jobscope.${key}`)) ?? fallback; } catch { return fallback; }
+  },
+  set(key, value) { localStorage.setItem(`jobscope.${key}`, JSON.stringify(value)); },
 };
 
-function esc(str) {
-  return String(str ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
+const state = {
+  sites: [], presets: [], picked: new Set(), preset: null, profile: null,
+  run: null, jobs: [], open: null, verdict: null, marks: store.get('marks', {}), stream: null, live: null,
+};
 
-function verdictBadge(verdict) {
-  const map = {
-    'Eligible': 'bg-emerald-950 text-emerald-300 border-emerald-700',
-    'Partially eligible': 'bg-amber-950 text-amber-300 border-amber-700',
-    'Not eligible': 'bg-rose-950 text-rose-300 border-rose-700',
-    'Unknown': 'bg-slate-800 text-slate-300 border-slate-600',
-  };
-  const cls = map[verdict] || map['Unknown'];
-  return `<span class="px-2 py-0.5 rounded-full border text-[11px] font-medium ${cls}">${esc(verdict)}</span>`;
-}
-
-// Navigation Tabs
-function switchTab(tabName) {
-  document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
-  document.getElementById(`tab-${tabName}`).classList.remove('hidden');
-  document.querySelectorAll('.tab-btn').forEach(b => {
-    const active = b.dataset.tab === tabName;
-    b.className = `tab-btn px-3 py-1.5 rounded-lg text-sm font-medium ${
-      active ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:bg-slate-800'
-    }`;
-  });
-  if (tabName === 'sites') renderRegistryTable();
-  if (tabName === 'history') loadHistory();
-  if (tabName === 'profile') loadProfileForm();
-}
-
-document.querySelectorAll('.tab-btn').forEach(btn => {
-  btn.addEventListener('click', () => switchTab(btn.dataset.tab));
-});
-document.getElementById('btn-open-paste-shortcut').addEventListener('click', () => switchTab('paste'));
-
-// Load Sites & Presets
-async function initSites() {
-  const res = await fetch('/api/sites');
-  const data = await res.json();
-  state.sites = data.sites || [];
-  state.presets = data.presets || [];
-
-  const regions = [...new Set(state.sites.map(s => s.region))].sort();
-  const categories = [...new Set(state.sites.map(s => s.category))].sort();
-
-  for (const selId of ['picker-region', 'reg-region']) {
-    const sel = document.getElementById(selId);
-    regions.forEach(r => {
-      const opt = document.createElement('option');
-      opt.value = r;
-      opt.textContent = r;
-      sel.appendChild(opt);
-    });
+async function api(path, options = {}) {
+  const init = { ...options };
+  if (init.body !== undefined) {
+    init.body = JSON.stringify(init.body);
+    init.headers = { 'Content-Type': 'application/json' };
   }
-  for (const selId of ['picker-category', 'reg-category']) {
-    const sel = document.getElementById(selId);
-    categories.forEach(c => {
-      const opt = document.createElement('option');
-      opt.value = c;
-      opt.textContent = c;
-      sel.appendChild(opt);
-    });
-  }
-
-  renderPresets();
-  renderPickerList();
-}
-
-function renderPresets() {
-  const box = document.getElementById('preset-buttons');
-  box.innerHTML = '';
-  state.presets.forEach(p => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.title = p.description;
-    const isActive = state.activePreset === p.id;
-    btn.className = `px-2.5 py-1 rounded-lg text-xs border ${
-      isActive
-        ? 'bg-indigo-600 border-indigo-500 text-white'
-        : 'bg-slate-950 border-slate-700 text-slate-300 hover:border-indigo-500'
-    }`;
-    btn.textContent = p.name;
-    btn.addEventListener('click', () => applyPreset(p.id));
-    box.appendChild(btn);
-  });
-}
-
-function applyPreset(presetId) {
-  state.activePreset = presetId;
-  state.selectedSiteIds.clear();
-  const countries = document.getElementById('f-countries').value
-    .split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
-
-  state.sites.forEach(s => {
-    let match = false;
-    if (presetId === 'india') {
-      match = s.region.toLowerCase() === 'india' || (s.region.toLowerCase() === 'global' && s.category === 'aggregator');
-    } else if (presetId === 'remote_worldwide') {
-      match = s.category === 'remote_startup';
-    } else if (presetId === 'visa_sponsorship') {
-      match = s.category === 'visa_relocation' || (s.country && countries.includes(s.country.toLowerCase()));
-    } else if (presetId === 'ai_robotics') {
-      match = s.category === 'ai_robotics_engineering';
-    } else if (presetId === 'research_un') {
-      match = s.category === 'research_intl_org';
-    } else if (presetId === 'api_only') {
-      match = s.access === 'api' || s.access === 'rss';
-    }
-    if (match) state.selectedSiteIds.add(s.id);
-  });
-  renderPresets();
-  renderPickerList();
-}
-
-function getFilteredPickerSites() {
-  const reg = document.getElementById('picker-region').value.toLowerCase();
-  const cat = document.getElementById('picker-category').value.toLowerCase();
-  const acc = document.getElementById('picker-access').value.toLowerCase();
-  const q = document.getElementById('picker-search').value.toLowerCase();
-  return state.sites.filter(s => {
-    if (s.access === 'directory') return false;
-    if (reg && s.region.toLowerCase() !== reg) return false;
-    if (cat && s.category.toLowerCase() !== cat) return false;
-    if (acc && s.access.toLowerCase() !== acc) return false;
-    if (q && !s.name.toLowerCase().includes(q) && !s.url.toLowerCase().includes(q)) return false;
-    return true;
-  });
-}
-
-function renderPickerList() {
-  const container = document.getElementById('picker-list');
-  const filtered = getFilteredPickerSites();
-  document.getElementById('selected-sites-count').textContent = `${state.selectedSiteIds.size} selected`;
-  container.innerHTML = filtered.slice(0, 120).map(s => `
-    <label class="flex items-center justify-between px-3 py-1.5 hover:bg-slate-900 cursor-pointer text-xs">
-      <span class="flex items-center gap-2">
-        <input type="checkbox" class="site-chk rounded bg-slate-950 border-slate-700" data-id="${s.id}" ${state.selectedSiteIds.has(s.id) ? 'checked' : ''} />
-        <span class="font-medium text-slate-200">${esc(s.name)}</span>
-        <span class="text-slate-500">${esc(s.country || s.region)}</span>
-      </span>
-      <span class="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-slate-300">${esc(s.access)}</span>
-    </label>
-  `).join('');
-
-  container.querySelectorAll('.site-chk').forEach(chk => {
-    chk.addEventListener('change', (e) => {
-      const id = Number(e.target.dataset.id);
-      if (e.target.checked) state.selectedSiteIds.add(id);
-      else state.selectedSiteIds.delete(id);
-      state.activePreset = null;
-      renderPresets();
-      document.getElementById('selected-sites-count').textContent = `${state.selectedSiteIds.size} selected`;
-    });
-  });
-}
-
-['picker-region', 'picker-category', 'picker-access', 'picker-search'].forEach(id => {
-  document.getElementById(id).addEventListener('input', renderPickerList);
-});
-
-document.getElementById('btn-select-filtered').addEventListener('click', () => {
-  getFilteredPickerSites().forEach(s => state.selectedSiteIds.add(s.id));
-  renderPickerList();
-});
-
-document.getElementById('btn-clear-sites').addEventListener('click', () => {
-  state.selectedSiteIds.clear();
-  state.activePreset = null;
-  renderPresets();
-  renderPickerList();
-});
-
-// Start Search + SSE Progress
-document.getElementById('search-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const roles = document.getElementById('f-roles').value.split(',').map(s => s.trim()).filter(Boolean);
-  const customUrls = document.getElementById('custom-urls').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-
-  if (state.selectedSiteIds.size === 0 && !state.activePreset && customUrls.length === 0) {
-    alert('Select at least one site, a preset, or enter a custom URL.');
-    return;
-  }
-
-  const body = {
-    sites: [...state.selectedSiteIds],
-    preset: state.activePreset,
-    custom_urls: customUrls,
-    roles,
-    include_similar_titles: document.getElementById('f-similar').checked,
-    translate_keywords: document.getElementById('f-translate').checked,
-    countries: document.getElementById('f-countries').value.split(',').map(s => s.trim()).filter(Boolean),
-    locations: document.getElementById('f-locations').value.split(',').map(s => s.trim()).filter(Boolean),
-    work_mode: document.getElementById('f-work-mode').value,
-    remote_open_to_my_country: document.getElementById('f-remote-open').checked,
-    visa_sponsorship_required: document.getElementById('f-visa').checked,
-    job_type: document.getElementById('f-job-type').value,
-    experience_level: document.getElementById('f-exp').value,
-    posted_within_days: document.getElementById('f-posted-days').value ? Number(document.getElementById('f-posted-days').value) : null,
-    keywords_must: document.getElementById('f-must').value.split(',').map(s => s.trim()).filter(Boolean),
-    keywords_exclude: document.getElementById('f-exclude').value.split(',').map(s => s.trim()).filter(Boolean),
-    max_jobs_total: Number(document.getElementById('f-max-total').value || 40),
-    max_jobs_per_site: Number(document.getElementById('f-max-site').value || 10),
-    max_pages_per_site: Number(document.getElementById('f-max-pages').value || 3),
-    use_profile: document.getElementById('f-use-profile').checked,
-  };
-
-  startSearchRequest(body);
-});
-
-async function startSearchRequest(body) {
-  const btn = document.getElementById('btn-start-search');
-  btn.disabled = true;
-  btn.textContent = 'Running…';
-  document.getElementById('run-telemetry').classList.remove('hidden');
-  document.getElementById('sse-log').innerHTML = '';
-  document.getElementById('manual-sites-panel').innerHTML = '';
-  document.getElementById('site-health-body').innerHTML = '';
-  document.getElementById('search-status-line').textContent = 'Starting run…';
-
-  const res = await fetch('/api/search', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  const data = await res.json();
+  let res;
+  try { res = await fetch(path, init); } catch { throw new Error('JobScope is not responding. Check that it is still running.'); }
+  const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    btn.disabled = false;
-    btn.textContent = 'Start Search';
-    alert(data.detail || 'Search failed to start');
-    return;
+    const detail = Array.isArray(data.detail) ? data.detail.map((d) => d.msg).join('. ') : data.detail;
+    throw new Error(detail || `Request failed (${res.status})`);
   }
-
-  state.currentRunId = data.run_id;
-  listenToRunEvents(data.run_id);
+  return data;
 }
 
-function listenToRunEvents(runId) {
-  if (state.eventSource) state.eventSource.close();
-  const es = new EventSource(`/api/runs/${runId}/events`);
-  state.eventSource = es;
+let toastTimer;
+function toast(message) {
+  $('#toast').textContent = message;
+  $('#toast').classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('#toast').classList.remove('on'), 3200);
+}
 
-  es.addEventListener('progress', async (ev) => {
-    const payload = JSON.parse(ev.data);
-    document.getElementById('search-status-line').textContent = payload.message;
-    const log = document.getElementById('sse-log');
-    const row = document.createElement('div');
-    row.textContent = `[${payload.stage}] ${payload.message}`;
-    log.appendChild(row);
-    log.scrollTop = log.scrollHeight;
+/* ---------- token inputs ---------- */
 
-    if (payload.site_health) {
-      appendSiteHealthRow(payload.site_health);
-    }
+class Tokens {
+  constructor(id, onChange = () => {}) {
+    this.box = $(`#${id}`);
+    this.input = $('input', this.box);
+    this.hint = this.input.placeholder;
+    this.values = [];
+    this.onChange = onChange;
+    this.box.addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (btn) { this.values.splice(Number(btn.dataset.i), 1); this.draw(); this.onChange(); }
+      this.input.focus();
+    });
+    this.input.addEventListener('keydown', (e) => {
+      if (e.key === ',' || (e.key === 'Enter' && this.input.value.trim())) { e.preventDefault(); this.commit(); }
+      else if (e.key === 'Backspace' && !this.input.value && this.values.length) { this.values.pop(); this.draw(); this.onChange(); }
+    });
+    this.input.addEventListener('blur', () => this.commit());
+    this.input.addEventListener('paste', () => setTimeout(() => this.input.value.includes(',') && this.commit()));
+  }
+  commit() {
+    const added = this.input.value.split(',').map((v) => v.trim()).filter(Boolean);
+    this.input.value = '';
+    if (added.length) { this.set([...this.values, ...added]); this.onChange(); }
+  }
+  set(values) {
+    const seen = new Set();
+    this.values = (values || []).filter((v) => !seen.has(v.toLowerCase()) && seen.add(v.toLowerCase()));
+    this.draw();
+  }
+  get() { this.commit(); return [...this.values]; }
+  draw() {
+    $$('.token', this.box).forEach((t) => t.remove());
+    this.input.insertAdjacentHTML('beforebegin', this.values.map((v, i) =>
+      `<span class="token">${esc(v)}<button type="button" data-i="${i}" aria-label="Remove ${esc(v)}">×</button></span>`).join(''));
+    this.input.placeholder = this.values.length ? '' : this.hint;
+  }
+}
 
-    if (payload.stage === 'done' || payload.stage === 'error') {
-      es.close();
-      const btn = document.getElementById('btn-start-search');
-      btn.disabled = false;
-      btn.textContent = 'Start Search';
-      await loadRunResults(runId);
-    }
+const formChanged = () => { countFilters(); saveForm(); };
+const tokens = {
+  roles: new Tokens('roles', formChanged), places: new Tokens('places', formChanged), countries: new Tokens('countries', () => { formChanged(); if (state.preset === 'visa_sponsorship') applyPreset(state.preset); }),
+  must: new Tokens('must', formChanged), exclude: new Tokens('exclude', formChanged),
+  skills: new Tokens('p-skills'), relocate: new Tokens('p-relocate'), auth: new Tokens('p-auth'),
+};
+
+/* ---------- navigation and theme ---------- */
+
+const VIEWS = ['search', 'check', 'history', 'sites', 'profile'];
+function route() {
+  const name = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'search';
+  VIEWS.forEach((v) => { $(`#view-${v}`).hidden = v !== name; });
+  $$('#nav a').forEach((a) => (a.dataset.view === name ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  closeReader();
+  scrollTo(0, 0);
+  const load = { history: loadHistory, sites: drawSites, profile: fillProfile }[name];
+  if (load) Promise.resolve(load()).catch((e) => toast(e.message));
+}
+addEventListener('hashchange', route);
+
+$('#theme').addEventListener('click', () => {
+  const root = document.documentElement;
+  const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  root.dataset.theme = dark ? 'light' : 'dark';
+  localStorage.setItem('jobscope.theme', root.dataset.theme);
+});
+
+/* ---------- search form ---------- */
+
+const TYPES = [['full-time', 'Full-time'], ['internship', 'Internship'], ['graduate', 'Graduate programme'], ['contract', 'Contract'], ['part-time', 'Part-time']];
+const DEFAULTS = {
+  countries: [], must: [], exclude: ['Senior', 'Sr', 'Lead', 'Principal', 'Staff', 'Director'], types: [], exp: 'any', mode: 'any', days: '',
+  similar: true, open: true, visa: false, translate: true, total: 40, per: 10, pages: 3,
+};
+const ACCESS = { api: 'Official API', rss: 'Feed', auto: 'Reads the site', manual: 'You open it', directory: 'Reference only', custom: 'Your link' };
+$('#types').innerHTML = TYPES.map(([v, l]) => `<label><input type="checkbox" value="${v}"> ${l}</label>`).join('');
+
+function readFilters() {
+  return {
+    countries: tokens.countries.values, must: tokens.must.values, exclude: tokens.exclude.values,
+    types: $$('#types input:checked').map((i) => i.value),
+    exp: $('#f-exp').value, mode: $('#f-mode').value, days: $('#f-days').value,
+    similar: $('#f-similar').checked, open: $('#f-open').checked, visa: $('#f-visa').checked, translate: $('#f-translate').checked,
+    total: Number($('#f-total').value) || DEFAULTS.total, per: Number($('#f-per').value) || DEFAULTS.per, pages: Number($('#f-pages').value) || DEFAULTS.pages,
+  };
+}
+function writeFilters(f) {
+  const v = { ...DEFAULTS, ...f };
+  ['countries', 'must', 'exclude'].forEach((k) => tokens[k].set(v[k]));
+  $$('#types input').forEach((i) => { i.checked = v.types.includes(i.value); });
+  $('#f-exp').value = v.exp; $('#f-mode').value = v.mode; $('#f-days').value = v.days;
+  ['similar', 'open', 'visa', 'translate'].forEach((k) => { $(`#f-${k}`).checked = v[k]; });
+  $('#f-total').value = v.total; $('#f-per').value = v.per; $('#f-pages').value = v.pages;
+  countFilters();
+}
+function countFilters() {
+  const now = readFilters();
+  const n = Object.keys(DEFAULTS).filter((k) => JSON.stringify(now[k]) !== JSON.stringify(DEFAULTS[k])).length;
+  $('#filter-count').textContent = n;
+  $('#filter-count').hidden = !n;
+}
+function saveForm() {
+  store.set('form', { roles: tokens.roles.values, places: tokens.places.values, filters: readFilters(), preset: state.preset, picked: [...state.picked], custom: $('#custom').value });
+}
+$('#filters').addEventListener('change', formChanged);
+$('#custom').addEventListener('input', () => { saveForm(); countSites(); });
+$('#reset-filters').addEventListener('click', () => { writeFilters({}); saveForm(); });
+for (const [btn, panel] of [['#toggle-filters', '#filters'], ['#toggle-sites', '#picker']]) {
+  $(btn).addEventListener('click', () => {
+    const show = $(panel).hidden;
+    $(panel).hidden = !show;
+    $(btn).setAttribute('aria-expanded', show);
   });
+}
 
-  es.onerror = async () => {
+function presetMatch(id, s) {
+  const region = s.region.toLowerCase();
+  const wanted = tokens.countries.values.map((c) => c.toLowerCase());
+  return {
+    india: region === 'india' || (region === 'global' && s.category === 'aggregator'),
+    remote_worldwide: s.category === 'remote_startup',
+    visa_sponsorship: s.category === 'visa_relocation' || (s.country && wanted.includes(s.country.toLowerCase())),
+    ai_robotics: s.category === 'ai_robotics_engineering',
+    research_un: s.category === 'research_intl_org',
+    api_only: s.access === 'api' || s.access === 'rss',
+  }[id];
+}
+function applyPreset(id) {
+  state.preset = id;
+  state.picked = new Set(state.sites.filter((s) => s.access !== 'directory' && presetMatch(id, s)).map((s) => s.id));
+  drawPresets(); drawPicker(); saveForm();
+}
+function drawPresets() {
+  $('#presets').innerHTML = state.presets.map((p) =>
+    `<button type="button" data-id="${esc(p.id)}" title="${esc(p.description)}" aria-pressed="${state.preset === p.id}">${esc(p.name)}</button>`).join('');
+}
+$('#presets').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) applyPreset(b.dataset.id); });
+
+const shownSites = () => {
+  const q = $('#pick-q').value.trim().toLowerCase();
+  const region = $('#pick-region').value;
+  const access = $('#pick-access').value;
+  return state.sites.filter((s) => s.access !== 'directory' && (!region || s.region === region) && (!access || s.access === access)
+    && (!q || `${s.name} ${s.url}`.toLowerCase().includes(q)));
+};
+const customUrls = () => $('#custom').value.split(/\s+/).filter(Boolean);
+function countSites() {
+  const chosen = state.sites.filter((s) => state.picked.has(s.id));
+  const manual = chosen.filter((s) => s.access === 'manual').length;
+  $('#site-count').textContent = `${chosen.length + customUrls().length}${manual ? ` (${manual} you open yourself)` : ''}`;
+}
+function drawPicker() {
+  const list = shownSites();
+  $('#pick-list').innerHTML = list.map((s) => `<label><input type="checkbox" value="${s.id}" ${state.picked.has(s.id) ? 'checked' : ''}><span>${esc(s.name)}<small>${esc(s.country || s.region)}, ${esc(ACCESS[s.access].toLowerCase())}</small></span></label>`).join('')
+    || '<p class="dim">No sites match.</p>';
+  $('#pick-shown').textContent = `${plural(list.length, 'site')} shown`;
+  countSites();
+}
+const pickedByHand = () => { state.preset = null; drawPresets(); countSites(); saveForm(); };
+$('#pick-list').addEventListener('change', (e) => { const id = Number(e.target.value); if (e.target.checked) state.picked.add(id); else state.picked.delete(id); pickedByHand(); });
+$('#pick-all').addEventListener('click', () => { shownSites().forEach((s) => state.picked.add(s.id)); pickedByHand(); drawPicker(); });
+$('#pick-none').addEventListener('click', () => { state.picked.clear(); pickedByHand(); drawPicker(); });
+['#pick-q', '#pick-region', '#pick-access'].forEach((s) => $(s).addEventListener('input', drawPicker));
+
+$('#search-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const roles = tokens.roles.get();
+  const places = tokens.places.get();
+  const custom = customUrls();
+  ['countries', 'must', 'exclude'].forEach((k) => tokens[k].commit());
+  if (!roles.length) { toast('Add at least one role.'); tokens.roles.input.focus(); return; }
+  if (!state.picked.size && !custom.length) { toast('Choose where to search first.'); if ($('#picker').hidden) $('#toggle-sites').click(); return; }
+  const bad = custom.find((u) => !/^https?:\/\//i.test(u));
+  if (bad) { toast(`This is not a web address: ${bad}`); return; }
+  const f = readFilters();
+  startSearch({
+    sites: [...state.picked], preset: null, custom_urls: custom, roles, locations: places, countries: f.countries,
+    include_similar_titles: f.similar, translate_keywords: f.translate, work_mode: f.mode, remote_open_to_my_country: f.open,
+    visa_sponsorship_required: f.visa, job_types: f.types, experience_level: f.exp, posted_within_days: f.days ? Number(f.days) : null,
+    keywords_must: f.must, keywords_exclude: f.exclude, max_jobs_total: f.total, max_jobs_per_site: f.per, max_pages_per_site: f.pages, use_profile: true,
+  });
+});
+
+/* ---------- running a search ---------- */
+
+async function startSearch(body) {
+  if (state.live) { toast('A search is already running. Stop it first.'); return; }
+  $('#go').disabled = true;
+  try {
+    const { run_id: id } = await api('/api/search', { method: 'POST', body });
+    follow(id);
+    $('#progress').scrollIntoView({ block: 'center' });
+  } catch (err) {
+    toast(err.message);
+    $('#go').disabled = false;
+  }
+}
+
+function follow(id) {
+  state.live = id;
+  $('#go').disabled = true;
+  $('#stop').disabled = false;
+  $('#progress').hidden = false;
+  $('#empty').hidden = true;
+  $('#prog-title').textContent = 'Searching sites';
+  $('#prog-line').textContent = 'Starting';
+  $('#prog-log').innerHTML = '';
+  $('#prog-bar').style.width = '3%';
+  let found = 0;
+  let matched = 0;
+  const es = new EventSource(`/api/runs/${encodeURIComponent(id)}/events`);
+  state.stream = es;
+  const finish = async (message) => {
     es.close();
-    const btn = document.getElementById('btn-start-search');
-    btn.disabled = false;
-    btn.textContent = 'Start Search';
-    await loadRunResults(runId);
+    state.live = null;
+    $('#go').disabled = false;
+    $('#progress').hidden = true;
+    if (message) toast(message);
+    await openRun(id).catch((e) => toast(e.message));
   };
-}
-
-function appendSiteHealthRow(sh) {
-  const tbody = document.getElementById('site-health-body');
-  const tr = document.createElement('tr');
-  const cls = sh.status === 'ok' ? 'text-emerald-400' : (sh.status.includes('manual') ? 'text-amber-300' : 'text-rose-400');
-  tr.innerHTML = `
-    <td class="py-1 pr-2 font-medium text-slate-200">${esc(sh.site_name)}</td>
-    <td class="py-1 pr-2 text-slate-400">${esc(sh.access)}</td>
-    <td class="py-1 pr-2 ${cls}" title="${esc(sh.error || '')}">${esc(sh.status)}</td>
-    <td class="py-1 pr-2">${sh.found}</td>
-    <td class="py-1">${sh.matched}</td>
-  `;
-  tbody.appendChild(tr);
-
-  if (sh.deep_link) {
-    addManualLinkButton(sh.site_name, sh.deep_link, sh.status);
-  }
-}
-
-function addManualLinkButton(siteName, deepLink, reason) {
-  const panel = document.getElementById('manual-sites-panel');
-  const wrapper = document.createElement('div');
-  wrapper.className = 'flex items-center gap-1.5 bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs';
-  wrapper.innerHTML = `
-    <a href="${esc(deepLink)}" target="_blank" rel="noopener" class="text-indigo-300 hover:underline font-medium">Open search on ${esc(siteName)}</a>
-    <button type="button" class="text-[11px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 hover:bg-slate-700 paste-shortcut">Paste JD</button>
-  `;
-  wrapper.querySelector('.paste-shortcut').addEventListener('click', () => switchTab('paste'));
-  panel.appendChild(wrapper);
-}
-
-async function loadRunResults(runId) {
-  const res = await fetch(`/api/runs/${runId}`);
-  if (!res.ok) return;
-  const data = await res.json();
-  state.currentRunId = runId;
-  state.currentJobs = data.jobs || [];
-
-  // Re-populate health & manual panels when loaded from history
-  document.getElementById('run-telemetry').classList.remove('hidden');
-  document.getElementById('site-health-body').innerHTML = '';
-  document.getElementById('manual-sites-panel').innerHTML = '';
-  (data.summary.site_health || []).forEach(appendSiteHealthRow);
-
-  document.getElementById('results-section').classList.remove('hidden');
-  ['csv', 'json', 'txt', 'md'].forEach(fmt => {
-    document.getElementById(`exp-${fmt}`).href = `/api/runs/${runId}/export?format=${fmt}`;
+  es.addEventListener('progress', (ev) => {
+    const p = JSON.parse(ev.data);
+    const li = document.createElement('li');
+    li.textContent = p.site_health?.error ? `${p.message} (${p.site_health.error})` : p.message;
+    $('#prog-log').append(li);
+    if (p.stage === 'site') {
+      found += p.site_health.found;
+      matched += p.site_health.matched;
+      $('#prog-line').textContent = `${p.current} of ${p.total} sites done. ${plural(found, 'job')} found, ${matched} worth reading.`;
+      $('#prog-bar').style.width = `${3 + 47 * (p.current / p.total)}%`;
+    } else if (p.stage === 'extract') {
+      const failed = p.payload.failures ? ` ${p.payload.failures} could not be read by the AI.` : '';
+      $('#prog-title').textContent = 'Reading postings';
+      $('#prog-line').textContent = `${p.current} of ${p.total} compared with your profile.${failed}`;
+      $('#prog-bar').style.width = `${50 + 50 * (p.current / p.total)}%`;
+    } else if (p.stage === 'done' || p.stage === 'error') finish(p.message);
   });
-  renderResultsTable();
+  // The browser also reports the normal end of the stream here
+  es.onerror = () => { if (state.live === id) finish(''); };
+}
+$('#stop').addEventListener('click', async () => {
+  $('#stop').disabled = true;
+  await api(`/api/runs/${encodeURIComponent(state.live)}/cancel`, { method: 'POST' }).catch((e) => toast(e.message));
+});
+
+/* ---------- results ---------- */
+
+const VERDICTS = [
+  ['Eligible', 'You qualify', 'v-ok'], ['Partially eligible', 'Partly', 'v-mid'], ['Unknown', 'Check yourself', 'v-un'],
+  ['Not eligible', 'Not a fit', 'v-no'], ['failed', 'Not analysed', 'v-fail'],
+];
+// Runs saved by the first version carry the flag on the requirements only
+const hasFailed = (rec) => rec.eligibility.analysis_failed || rec.requirements.extraction_failed;
+const kind = (rec) => (hasFailed(rec) ? 'failed' : rec.eligibility.verdict);
+const look = (rec) => { const [, label, cls] = VERDICTS.find(([k]) => k === kind(rec)); return { label, cls }; };
+const skillsOf = (rec) => (hasFailed(rec) ? null : rec.eligibility.skills_match_percent);
+const placeOf = (r) => {
+  const all = r.location?.length ? r.location : [r.country].filter(Boolean);
+  const text = all.slice(0, 2).join(', ') + (all.length > 2 ? ` and ${all.length - 2} more` : '');
+  return [text, r.work_mode === 'remote' && !/remote/i.test(text) ? 'Remote' : r.work_mode === 'hybrid' ? 'Hybrid' : ''].filter(Boolean).join(', ') || 'Location not given';
+};
+
+const CHECKS = {
+  degree: 'Degree', branch: 'Branch', graduation_year: 'Graduation year', cgpa: 'CGPA', school_percentage: '10th and 12th marks', backlogs: 'Backlogs',
+  experience: 'Experience', location: 'Location', visa_sponsorship: 'Visa', remote_country: 'Hires from your country', language: 'Language', citizenship_or_clearance: 'Citizenship or clearance',
+};
+const checkName = (c) => CHECKS[c.check] || c.check;
+
+/** One sentence that says what decided the verdict. */
+function reason(rec) {
+  const e = rec.eligibility;
+  if (hasFailed(rec)) return 'The AI could not read this posting.';
+  const failed = e.hard_checks.filter((c) => c.status === 'fail');
+  if (failed.length) return failed.map((c) => c.reason).join('. ');
+  const missing = e.missing_required_skills;
+  const pct = e.skills_match_percent;
+  if (e.verdict === 'Eligible') return missing.length ? `Meets every stated rule. Missing ${missing.slice(0, 2).join(' and ')}.` : 'Meets every stated rule and skill.';
+  if (e.verdict === 'Unknown') return 'The posting leaves out most of the rules.';
+  if (pct !== null && pct < 70) return `You have ${e.matched_skills.length} of the ${e.matched_skills.length + missing.length + e.missing_preferred_skills.length} skills it names.`;
+  const open = e.hard_checks.filter((c) => c.status === 'unknown').map((c) => checkName(c).toLowerCase());
+  return open.length ? `Check: ${open.join(', ')}.` : 'No skills are listed, so check the details.';
 }
 
-function renderResultsTable() {
-  const tbody = document.getElementById('results-body');
-  const filtered = state.currentJobs.filter(rec => {
-    if (state.verdictFilter === 'all') return true;
-    if (state.verdictFilter === 'NEW') return rec.is_new;
-    return rec.eligibility.verdict === state.verdictFilter;
-  });
-
-  if (!filtered.length) {
-    tbody.innerHTML = '<tr><td colspan="12" class="py-6 text-center text-slate-400">No jobs match the current filter.</td></tr>';
-    return;
+async function openRun(id) {
+  const data = await api(`/api/runs/${encodeURIComponent(id)}`);
+  showRun(data.summary, data.jobs);
+}
+function showRun(summary, jobs) {
+  state.run = summary;
+  state.jobs = jobs;
+  state.verdict = null;
+  state.open = null;
+  $('#empty').hidden = true;
+  $('#results').hidden = false;
+  $('#res-show').value = 'open';
+  $('#res-q').value = '';
+  const n = jobs.length;
+  $('#res-title').textContent = n ? plural(n, 'job') : { failed: 'This search failed', cancelled: 'Search stopped', running: 'Still searching' }[summary.status] || 'No jobs matched';
+  const when = new Date(summary.created_at).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  const empty = !n && summary.status === 'completed' ? (summary.total_found ? ` ${plural(summary.total_found, 'job')} found, but none passed your filters.` : ' The sites returned no jobs. See what happened on each site below.') : '';
+  $('#res-sub').textContent = `${summary.roles.join(', ')}. Searched ${when}.${summary.error ? ` ${summary.error}` : ''}${empty}`;
+  $('#export').hidden = !n;
+  $$('#export a').forEach((a) => { a.href = `/api/runs/${encodeURIComponent(summary.run_id)}/export?format=${a.dataset.fmt}`; });
+  const failed = jobs.filter(hasFailed);
+  const note = $('#fail-note');
+  note.hidden = !failed.length;
+  if (failed.length) {
+    const why = [...new Set(failed.map((r) => r.requirements.extraction_error).filter(Boolean))].join('; ');
+    note.innerHTML = `<span><b>${failed.length === 1 ? '1 job was' : `${failed.length} jobs were`} not analysed.</b> ${esc(why || 'The AI did not answer.')}</span><button type="button" class="btn quiet" id="retry">Try again</button>`;
   }
+  ['.verdicts', '.tools', '.split'].forEach((s) => { $(s, $('#results')).hidden = !n; });
+  drawVerdicts(); drawBySite(); drawJobs();
+}
+$('#fail-note').addEventListener('click', async (e) => {
+  const btn = e.target.closest('#retry');
+  if (!btn) return;
+  btn.disabled = true;
+  btn.textContent = 'Reading again';
+  const id = state.run.run_id;
+  try {
+    const data = await api(`/api/runs/${encodeURIComponent(id)}/retry`, { method: 'POST' });
+    if (state.run.run_id === id) showRun(data.summary, data.jobs);
+    toast(data.summary.extraction_failures ? 'Some jobs still could not be read.' : 'All jobs analysed.');
+  } catch (err) { toast(err.message); btn.disabled = false; btn.textContent = 'Try again'; }
+});
 
-  tbody.innerHTML = filtered.map((rec, i) => {
+const markOf = (rec) => state.marks[rec.fingerprint] || {};
+function visible() {
+  const show = $('#res-show').value;
+  const q = $('#res-q').value.trim().toLowerCase();
+  const sort = $('#res-sort').value;
+  const rank = (r) => VERDICTS.findIndex(([k]) => k === kind(r));
+  const posted = (r) => Date.parse(r.requirements.posted_date) || 0;
+  const list = state.jobs.filter((r) => {
+    const m = markOf(r);
+    if (show === 'hidden' ? !m.hidden : m.hidden) return false;
+    if ((show === 'new' && !r.is_new) || (show === 'saved' && !m.saved) || (show === 'applied' && !m.applied)) return false;
+    if (state.verdict && kind(r) !== state.verdict) return false;
+    const x = r.requirements;
+    return !q || `${x.job_title} ${x.company} ${x.location.join(' ')} ${x.required_skills.join(' ')}`.toLowerCase().includes(q);
+  });
+  const bySkill = (a, b) => (skillsOf(b) ?? -1) - (skillsOf(a) ?? -1);
+  return list.sort({
+    fit: (a, b) => rank(a) - rank(b) || bySkill(a, b), skills: bySkill, date: (a, b) => posted(b) - posted(a),
+    company: (a, b) => a.requirements.company.localeCompare(b.requirements.company),
+  }[sort]);
+}
+function drawVerdicts() {
+  $('#verdicts').innerHTML = VERDICTS.map(([key, label, cls]) => {
+    const n = state.jobs.filter((r) => kind(r) === key).length;
+    return n ? `<button type="button" class="${cls}" style="--n:${n}" data-k="${key}" aria-pressed="${state.verdict === key}"><b>${n}</b>${label}</button>` : '';
+  }).join('');
+}
+$('#verdicts').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  state.verdict = state.verdict === b.dataset.k ? null : b.dataset.k;
+  drawVerdicts(); drawJobs();
+});
+['#res-q', '#res-show', '#res-sort'].forEach((s) => $(s).addEventListener('input', () => drawJobs()));
+
+function drawJobs() {
+  const list = visible();
+  if (!list.some((r) => r.fingerprint === state.open)) state.open = list[0]?.fingerprint ?? null;
+  $('#jobs').innerHTML = list.map((rec) => {
     const r = rec.requirements;
-    const e = rec.eligibility;
-    const exp = r.experience.text || (r.experience.min_years !== null ? `${r.experience.min_years}+ yrs` : '—');
-    const edu = [
-      (r.education.degrees || []).join('/'),
-      (r.education.graduation_years || []).length ? `Batch ${r.education.graduation_years.join(',')}` : '',
-    ].filter(Boolean).join(' · ') || '—';
-    const loc = (r.location || []).join(', ') || r.country || '—';
-    const cautionIcon = (e.caution_flags || []).length
-      ? `<span class="px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-700" title="${esc(e.caution_flags.join('; '))}">&#9888; ${e.caution_flags.length}</span>`
-      : '<span class="text-slate-600">—</span>';
-    const newTag = rec.is_new ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-sky-900 text-sky-200 text-[10px]">NEW</span>' : '';
-    const empTag = r.verified_on_employer_site ? '<span class="ml-1 text-emerald-400" title="Verified on employer site">&#10003;</span>' : '';
-
-    return `
-      <tr class="hover:bg-slate-800/50 cursor-pointer result-row" data-idx="${i}">
-        <td class="py-2.5 pr-3 font-medium text-white">${esc(r.company)}${empTag}</td>
-        <td class="py-2.5 pr-3 text-indigo-300 font-medium">${esc(r.job_title)}${newTag}</td>
-        <td class="py-2.5 pr-3 text-slate-300">${esc(loc)}</td>
-        <td class="py-2.5 pr-3 text-slate-300">${esc(r.work_mode || '—')}</td>
-        <td class="py-2.5 pr-3 text-slate-300">${esc(exp)}</td>
-        <td class="py-2.5 pr-3 text-slate-300">${esc(edu)}</td>
-        <td class="py-2.5 pr-3 text-slate-300">${esc(r.work_authorization.visa_sponsorship)}</td>
-        <td class="py-2.5 pr-3 font-semibold">${e.skills_match_percent}%</td>
-        <td class="py-2.5 pr-3">${verdictBadge(e.verdict)}</td>
-        <td class="py-2.5 pr-3">${cautionIcon}</td>
-        <td class="py-2.5 pr-3 text-slate-400">${esc((rec.sites_found_on || []).join(', '))}</td>
-        <td class="py-2.5"><a href="${esc(r.apply_url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="text-indigo-400 hover:underline">Apply &rarr;</a></td>
-      </tr>
-    `;
-  }).join('');
-
-  tbody.querySelectorAll('.result-row').forEach(tr => {
-    tr.addEventListener('click', () => {
-      const rec = filtered[Number(tr.dataset.idx)];
-      openDrawer(rec);
-    });
-  });
+    const m = markOf(rec);
+    const { label, cls } = look(rec);
+    const pct = skillsOf(rec);
+    return `<li class="job ${cls}"><button type="button" data-fp="${esc(rec.fingerprint)}" aria-current="${rec.fingerprint === state.open}">
+      <strong>${esc(r.job_title)}${rec.is_new ? '<span class="tag">New</span>' : ''}${m.applied ? '<span class="tag soft">Applied</span>' : m.saved ? '<span class="tag soft">Saved</span>' : ''}</strong>
+      <span class="side"><span class="pill">${label}</span>${pct === null || pct === undefined ? '' : `<span class="pct">${Math.round(pct)}% skills</span>`}</span>
+      <span class="meta">${esc(r.company)}, ${esc(placeOf(r))}</span>
+      <span class="why">${esc(reason(rec))}</span></button></li>`;
+  }).join('') || `<li class="none">No jobs here. <button type="button" class="btn quiet" id="show-all">Show all jobs</button></li>`;
+  drawDetail();
 }
-
-document.querySelectorAll('.chip-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    state.verdictFilter = btn.dataset.filter;
-    document.querySelectorAll('.chip-btn').forEach(b => b.classList.remove('bg-indigo-600', 'text-white'));
-    btn.classList.add('bg-indigo-600', 'text-white');
-    renderResultsTable();
-  });
-});
-
-// Detail Drawer HTML Builder (shared with Paste JD)
-function buildJobDetailHtml(req, elig, sitesFound = []) {
-  const hardRows = (elig.hard_checks || []).map(hc => {
-    const color = hc.status === 'pass' ? 'text-emerald-400' : (hc.status === 'fail' ? 'text-rose-400' : 'text-slate-400');
-    return `<li class="flex justify-between gap-2 py-1 border-b border-slate-800"><span class="font-medium text-slate-200">${esc(hc.check)}</span><span class="${color}">${esc(hc.status.toUpperCase())}: ${esc(hc.reason)}</span></li>`;
-  }).join('');
-
-  const quotesHtml = (req.evidence_quotes || []).map(q => `
-    <div class="bg-slate-950 border border-slate-800 rounded p-2">
-      <div class="text-[11px] text-indigo-300 font-semibold">${esc(q.field)}</div>
-      <div class="text-slate-200 italic">"${esc(q.quote)}"</div>
-      ${q.translation ? `<div class="text-slate-400 mt-1">Translation: ${esc(q.translation)}</div>` : ''}
-    </div>
-  `).join('') || '<p class="text-slate-500">No evidence quotes returned.</p>';
-
-  const cautionHtml = (elig.caution_flags || []).length ? `
-    <div class="bg-amber-950/60 border border-amber-700 rounded-lg p-3 space-y-1">
-      <div class="font-semibold text-amber-300">Caution / Safety Warnings</div>
-      <ul class="list-disc pl-4 text-amber-200">${elig.caution_flags.map(f => `<li>${esc(f)}</li>`).join('')}</ul>
-    </div>` : '';
-
-  return `
-    <div class="flex flex-wrap items-center gap-2">
-      ${verdictBadge(elig.verdict)}
-      <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-200">Skills Match: <strong>${elig.skills_match_percent}%</strong></span>
-      <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300">Confidence: ${esc(req.extraction_confidence)}</span>
-      <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300">Lang: ${esc(req.posting_language)}</span>
-      ${req.verified_on_employer_site ? '<span class="px-2 py-0.5 rounded bg-emerald-950 text-emerald-300">Verified Employer Site</span>' : ''}
-    </div>
-
-    ${cautionHtml}
-
-    <div class="grid grid-cols-2 gap-2 bg-slate-950 border border-slate-800 rounded-lg p-3">
-      <div><span class="text-slate-400">Location:</span> ${esc((req.location || []).join(', ') || req.country || 'Not mentioned')}</div>
-      <div><span class="text-slate-400">Mode / Type:</span> ${esc(req.work_mode || '—')} / ${esc(req.job_type || '—')}</div>
-      <div><span class="text-slate-400">Experience:</span> ${esc(req.experience.text || 'Not mentioned')}</div>
-      <div><span class="text-slate-400">Compensation:</span> ${esc(req.compensation.text || 'Not mentioned')}</div>
-      <div><span class="text-slate-400">Visa Sponsorship:</span> ${esc(req.work_authorization.visa_sponsorship)}</div>
-      <div><span class="text-slate-400">Relocation:</span> ${esc(req.work_authorization.relocation_support)}</div>
-      <div class="col-span-2"><span class="text-slate-400">Apply URL:</span> <a href="${esc(req.apply_url)}" target="_blank" class="text-indigo-400 hover:underline break-all">${esc(req.apply_url)}</a></div>
-      ${sitesFound.length ? `<div class="col-span-2"><span class="text-slate-400">Sites found on:</span> ${esc(sitesFound.join(', '))}</div>` : ''}
-    </div>
-
-    <div>
-      <h4 class="font-semibold text-slate-200 mb-1">Hard Eligibility Checks</h4>
-      <ul>${hardRows}</ul>
-    </div>
-
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-      <div class="bg-slate-950 border border-slate-800 rounded-lg p-3">
-        <h4 class="font-semibold text-emerald-300 mb-1">Resume Keywords to Add</h4>
-        <p class="text-slate-300">${esc((elig.resume_keywords_to_add || []).join(', ') || 'None')}</p>
-      </div>
-      <div class="bg-slate-950 border border-slate-800 rounded-lg p-3">
-        <h4 class="font-semibold text-rose-300 mb-1">Missing Required Skills (Learn First)</h4>
-        <p class="text-slate-300">${esc((elig.missing_required_skills || []).join(', ') || 'None')}</p>
-      </div>
-    </div>
-
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-      <div class="bg-slate-950 border border-slate-800 rounded-lg p-3">
-        <h4 class="font-semibold text-slate-200 mb-1">Missing Preferred Skills</h4>
-        <p class="text-slate-400">${esc((elig.missing_preferred_skills || []).join(', ') || 'None')}</p>
-      </div>
-      <div class="bg-slate-950 border border-slate-800 rounded-lg p-3">
-        <h4 class="font-semibold text-slate-200 mb-1">Prep Tips</h4>
-        <ul class="list-disc pl-4 text-slate-300">${(elig.prep_tips || []).map(t => `<li>${esc(t)}</li>`).join('') || '<li>Review role fundamentals</li>'}</ul>
-      </div>
-    </div>
-
-    <div>
-      <h4 class="font-semibold text-slate-200 mb-1">Verbatim Evidence Quotes</h4>
-      <div class="space-y-2">${quotesHtml}</div>
-    </div>
-
-    <div class="text-[11px] text-slate-500">
-      <strong>Not mentioned in posting:</strong> ${esc((req.not_mentioned || []).join(', ') || '—')}
-    </div>
-  `;
-}
-
-function openDrawer(rec) {
-  document.getElementById('drawer-title').textContent = `${rec.requirements.company} — ${rec.requirements.job_title}`;
-  document.getElementById('drawer-sub').textContent = rec.requirements.official_url || rec.requirements.source_url || '';
-  document.getElementById('drawer-content').innerHTML = buildJobDetailHtml(rec.requirements, rec.eligibility, rec.sites_found_on || []);
-  document.getElementById('drawer-backdrop').classList.remove('hidden');
-}
-
-document.getElementById('drawer-close').addEventListener('click', () => {
-  document.getElementById('drawer-backdrop').classList.add('hidden');
-});
-
-// Paste JD
-document.getElementById('btn-extract-jd').addEventListener('click', async () => {
-  const url = document.getElementById('paste-url').value.trim();
-  const text = document.getElementById('paste-text').value.trim();
-  const statusEl = document.getElementById('paste-status');
-  statusEl.textContent = 'Extracting…';
-
-  const res = await fetch('/api/extract', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ url: url || null, text: text || null }),
-  });
-  const data = await res.json();
-  if (!res.ok) {
-    statusEl.textContent = data.detail || 'Extraction failed';
+$('#jobs').addEventListener('click', (e) => {
+  if (e.target.id === 'show-all') {
+    state.verdict = null; $('#res-q').value = ''; $('#res-show').value = 'open';
+    drawVerdicts(); drawJobs();
     return;
   }
-  statusEl.textContent = 'Done';
-  const box = document.getElementById('paste-result');
-  box.classList.remove('hidden');
-  box.innerHTML = `
-    <h3 class="text-base font-semibold text-white mb-3">${esc(data.requirements.company)} — ${esc(data.requirements.job_title)}</h3>
-    ${buildJobDetailHtml(data.requirements, data.eligibility, [data.requirements.source_site])}
-  `;
+  const b = e.target.closest('[data-fp]');
+  if (!b) return;
+  state.open = b.dataset.fp;
+  $$('#jobs [data-fp]').forEach((x) => x.setAttribute('aria-current', x === b));
+  drawDetail();
+  $('#detail').scrollTop = 0;
+  if (matchMedia('(max-width:860px)').matches) { document.body.classList.add('reading'); $('#detail').focus(); }
+});
+$('#jobs').addEventListener('keydown', (e) => {
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  const all = $$('#jobs [data-fp]');
+  const next = all[all.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : -1)];
+  if (next) { e.preventDefault(); next.focus(); if (!matchMedia('(max-width:860px)').matches) next.click(); }
+});
+function closeReader() {
+  if (!document.body.classList.contains('reading')) return;
+  document.body.classList.remove('reading');
+  $(`#jobs [aria-current=true]`)?.focus();
+}
+addEventListener('keydown', (e) => { if (e.key === 'Escape') closeReader(); });
+
+const ICON = { pass: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', fail: '<path d="M6 6l12 12M18 6L6 18"/>', unknown: '<path d="M9 9.5a3 3 0 115 2.2c-1.2.9-2 1.5-2 2.8M12 18v.1"/>' };
+const TONE = { pass: 'v-ok', fail: 'v-no', unknown: 'v-un' };
+const STATUS_WORD = { pass: 'Met', fail: 'Not met', unknown: 'Unclear' };
+const chips = (items, cls) => (items.length ? `<div class="chips ${cls}">${items.map((s) => `<span>${esc(s)}</span>`).join('')}</div>` : '');
+
+function detailHtml(rec, { saved = true } = {}) {
+  const r = rec.requirements;
+  const e = rec.eligibility;
+  const failed = hasFailed(rec);
+  const { label, cls } = look(rec);
+  const m = markOf(rec);
+  const link = href(r.apply_url) || href(r.source_url);
+  const unverified = /only on an aggregator/i;
+  const warnings = e.caution_flags.filter((f) => !unverified.test(f));
+  const order = { fail: 0, unknown: 1, pass: 2 };
+  const checks = [...e.hard_checks].sort((a, b) => order[a.status] - order[b.status]);
+  const pct = skillsOf(rec);
+  const facts = [
+    ['Where', placeOf(r)], ['Experience', r.experience.text || (r.experience.min_years != null ? `${r.experience.min_years}+ years` : '')], ['Pay', r.compensation.text],
+    ['Job type', r.job_type && r.job_type[0].toUpperCase() + r.job_type.slice(1)],
+    ['Education', [...r.education.degrees, r.education.graduation_years.length ? `batch ${r.education.graduation_years.join(', ')}` : ''].filter(Boolean).join(', ')],
+    ['Visa sponsorship', { offered: 'Offered', not_offered: 'Not offered' }[r.work_authorization.visa_sponsorship]], ['Apply by', r.application_deadline], ['Bond', r.bond_or_service_agreement],
+    ['Found on', rec.sites_found_on.join(', ')],
+    ['Employer page', r.verified_on_employer_site ? 'Confirmed' : 'Not confirmed. Look for it on the company site before applying'],
+  ].filter(([, v]) => v);
+  return `${saved ? '<button type="button" class="btn quiet back" data-act="back">Back to jobs</button>' : ''}
+    <header class="${cls}"><span class="pill">${label}</span><h2>${esc(r.job_title)}</h2><p>${esc(r.company)}</p></header>
+    <p class="verdict-line">${esc(reason(rec))}${failed && r.extraction_error ? ` ${esc(r.extraction_error)}.` : ''}</p>
+    <div class="row">${link ? `<a class="btn primary" href="${link}" target="_blank" rel="noopener noreferrer">${r.verified_on_employer_site ? 'Apply on company site' : 'Open posting'}</a>` : ''}
+      ${saved ? `<button type="button" class="btn quiet" data-act="saved" aria-pressed="${!!m.saved}">${m.saved ? 'Saved' : 'Save'}</button>
+      <button type="button" class="btn quiet" data-act="applied" aria-pressed="${!!m.applied}">${m.applied ? 'Applied' : 'Mark applied'}</button>
+      <button type="button" class="btn quiet" data-act="hidden" aria-pressed="${!!m.hidden}">${m.hidden ? 'Unhide' : 'Hide'}</button>` : ''}</div>
+    ${warnings.length ? `<div class="callout bad"><b>Be careful with this one</b><ul>${warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>` : ''}
+    ${failed ? '' : `<section><h3>Skills</h3>${pct == null ? '<p class="dim">The posting names no skills.</p>' : `<p>${Math.round(pct)}% of the required skills</p><div class="skills-bar"><i style="width:${Math.min(100, pct)}%"></i></div>`}
+      ${chips(e.matched_skills, 'v-ok')}${chips(e.missing_required_skills, 'v-no')}${chips(e.missing_preferred_skills, 'v-un')}
+      ${e.missing_required_skills.length || e.missing_preferred_skills.length ? '<p class="dim">Green: you have it, so name it in your resume. Red: required and missing. Grey: nice to have.</p>' : ''}</section>`}
+    ${checks.length ? `<section><h3>Rules</h3><ul class="rules">${checks.map((c) => `<li class="${TONE[c.status]}"><svg viewBox="0 0 24 24" role="img" aria-label="${STATUS_WORD[c.status]}">${ICON[c.status]}</svg><div><b>${esc(checkName(c))}</b><span>${esc(c.reason)}</span></div></li>`).join('')}</ul></section>` : ''}
+    <dl class="facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+    ${e.prep_tips.length ? `<section><h3>Prepare</h3><ul class="tips">${e.prep_tips.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></section>` : ''}
+    ${r.evidence_quotes.length ? `<details class="more"><summary>What the posting says</summary>${r.evidence_quotes.map((q) => `<blockquote>"${esc(q.quote)}"${q.translation ? `<br>${esc(q.translation)}` : ''}<small>${esc(q.field.replace(/_/g, ' '))}</small></blockquote>`).join('')}</details>` : ''}
+    ${failed && r.raw_text_fallback ? `<details class="more" open><summary>Original text</summary><p style="white-space:pre-line;overflow-wrap:anywhere">${esc(r.raw_text_fallback.slice(0, 6000))}</p></details>` : ''}`;
+}
+function drawDetail() {
+  const rec = state.jobs.find((r) => r.fingerprint === state.open);
+  $('#detail').hidden = !rec;
+  if (rec) $('#detail').innerHTML = detailHtml(rec);
+  else document.body.classList.remove('reading');
+}
+$('#detail').addEventListener('click', (e) => {
+  const act = e.target.closest('[data-act]')?.dataset.act;
+  if (!act) return;
+  if (act === 'back') { closeReader(); return; }
+  const fp = state.open;
+  const mark = { ...state.marks[fp], [act]: !state.marks[fp]?.[act] };
+  state.marks[fp] = mark;
+  store.set('marks', state.marks);
+  if (act === 'hidden') { closeReader(); toast(mark.hidden ? 'Hidden. Find it again under "Hidden".' : 'Back in your list.'); }
+  drawJobs();
+  $(`#detail [data-act=${act}]`)?.focus({ preventScroll: true });
 });
 
-// Sites Registry Table + Overrides
-function renderRegistryTable() {
-  const q = document.getElementById('reg-q').value.toLowerCase();
-  const reg = document.getElementById('reg-region').value.toLowerCase();
-  const cat = document.getElementById('reg-category').value.toLowerCase();
-  const acc = document.getElementById('reg-access').value.toLowerCase();
-
-  const filtered = state.sites.filter(s => {
-    if (reg && s.region.toLowerCase() !== reg) return false;
-    if (cat && s.category.toLowerCase() !== cat) return false;
-    if (acc && s.access.toLowerCase() !== acc) return false;
-    if (q && !`${s.name} ${s.url} ${s.notes}`.toLowerCase().includes(q)) return false;
-    return true;
-  });
-
-  const tbody = document.getElementById('registry-body');
-  tbody.innerHTML = filtered.map(s => `
-    <tr>
-      <td class="py-2 pr-2 text-slate-400">${s.id}</td>
-      <td class="py-2 pr-2"><a href="${esc(s.url)}" target="_blank" class="font-medium text-indigo-300 hover:underline">${esc(s.name)}</a></td>
-      <td class="py-2 pr-2 text-slate-300">${esc(s.region)}${s.country ? ' / ' + esc(s.country) : ''}</td>
-      <td class="py-2 pr-2 text-slate-400">${esc(s.category)}</td>
-      <td class="py-2 pr-2">
-        <select data-id="${s.id}" class="reg-access-sel bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-xs">
-          ${['api','rss','auto','manual','directory'].map(m => `<option value="${m}" ${s.access === m ? 'selected' : ''}>${m}</option>`).join('')}
-        </select>
-      </td>
-      <td class="py-2 pr-2 text-slate-300">${esc(s.last_status || '—')}</td>
-      <td class="py-2 pr-2 text-slate-400">${s.last_run_at ? esc(s.last_run_at.slice(0, 16)) : '—'} (${s.last_jobs_found || 0})</td>
-      <td class="py-2 pr-2"><input data-id="${s.id}" class="reg-notes-inp w-48 bg-slate-950 border border-slate-700 rounded px-2 py-0.5 text-xs" value="${esc(s.notes)}" /></td>
-      <td class="py-2"><button data-id="${s.id}" class="reg-save-btn px-2 py-0.5 rounded bg-indigo-600 hover:bg-indigo-500 text-white text-[11px]">Save</button></td>
-    </tr>
-  `).join('');
-
-  tbody.querySelectorAll('.reg-save-btn').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      const id = Number(btn.dataset.id);
-      const access = tbody.querySelector(`.reg-access-sel[data-id="${id}"]`).value;
-      const notes = tbody.querySelector(`.reg-notes-inp[data-id="${id}"]`).value;
-      const res = await fetch(`/api/sites/${id}/override`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ access, notes }),
-      });
-      if (res.ok) {
-        const updated = await res.json();
-        const idx = state.sites.findIndex(x => x.id === id);
-        if (idx >= 0) state.sites[idx] = updated;
-        btn.textContent = 'Saved';
-        setTimeout(() => { btn.textContent = 'Save'; }, 1200);
-      }
-    });
-  });
+function siteStatus(h) {
+  if (h.status === 'ok') return h.error ? `${plural(h.found, 'job')} found. ${h.error}` : `${plural(h.found, 'job')} found, ${h.matched} matched`;
+  if (h.status.startsWith('needs API key')) return `${h.status[0].toUpperCase()}${h.status.slice(1)}`;
+  return { 'blocked by robots.txt': 'Does not allow automated reading', 'anti-bot challenge': 'Blocked automated reading', 'login required': 'Needs you to sign in', 'rate limited': 'Asked us to slow down' }[h.status] || h.error || h.status;
+}
+function drawBySite() {
+  const health = state.run.site_health;
+  const open = health.filter((h) => href(h.deep_link));
+  const rest = health.filter((h) => !href(h.deep_link));
+  $('#by-site').innerHTML = `${open.length ? `<h2>Search these yourself</h2><p class="dim">These sites don't allow automated reading. Open one with your search filled in, then paste any job you like into <a href="#check">Check a job</a>.</p><div class="opens">${open.map((h) => `<a class="btn quiet" href="${href(h.deep_link)}" target="_blank" rel="noopener noreferrer">${esc(h.site_name)}</a>`).join('')}</div>` : ''}
+    ${rest.length ? `<details><summary>What happened on each site</summary><ul>${rest.map((h) => `<li><b>${esc(h.site_name)}</b><span class="dim">${esc(siteStatus(h))}</span><span>${h.matched || ''}</span></li>`).join('')}</ul></details>` : ''}`;
 }
 
-['reg-q', 'reg-region', 'reg-category', 'reg-access'].forEach(id => {
-  document.getElementById(id).addEventListener('input', renderRegistryTable);
-});
+/* ---------- check a job ---------- */
 
-// History
-async function loadHistory() {
-  const res = await fetch('/api/runs');
-  const data = await res.json();
-  const list = document.getElementById('history-list');
-  const runs = data.runs || [];
-  if (!runs.length) {
-    list.innerHTML = '<p class="py-4 text-xs text-slate-400">No search runs recorded yet.</p>';
-    return;
-  }
-  list.innerHTML = runs.map(r => `
-    <div class="py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-      <div>
-        <div class="font-medium text-white">${esc(r.run_id)} <span class="text-slate-400">(${esc(r.status)})</span></div>
-        <div class="text-slate-400">Roles: ${esc((r.roles || []).join(', '))} · Found: ${r.total_found} · Deduped: ${r.total_deduped} · NEW: ${r.new_jobs_count}</div>
-      </div>
-      <div class="flex gap-2">
-        <button class="hist-view px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-indigo-300" data-id="${esc(r.run_id)}">View</button>
-        ${r.request ? `<button class="hist-rerun px-2.5 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-white" data-id="${esc(r.run_id)}">Re-run</button>` : ''}
-      </div>
-    </div>
-  `).join('');
-
-  list.querySelectorAll('.hist-view').forEach(b => {
-    b.addEventListener('click', async () => {
-      switchTab('search');
-      await loadRunResults(b.dataset.id);
-    });
-  });
-  list.querySelectorAll('.hist-rerun').forEach(b => {
-    b.addEventListener('click', async () => {
-      const r = runs.find(x => x.run_id === b.dataset.id);
-      if (r && r.request) {
-        switchTab('search');
-        startSearchRequest(r.request);
-      }
-    });
-  });
-}
-document.getElementById('btn-refresh-history').addEventListener('click', loadHistory);
-
-// Profile
-async function loadProfileForm() {
-  const res = await fetch('/api/profile');
-  const p = await res.json();
-  state.profile = p;
-  document.getElementById('p-name').value = p.name || '';
-  document.getElementById('p-country').value = p.home_country || '';
-  document.getElementById('p-location').value = p.location || '';
-  document.getElementById('p-exp').value = p.experience_years ?? 0;
-  document.getElementById('p-degree').value = p.education?.degree || '';
-  document.getElementById('p-branch').value = p.education?.branch || '';
-  document.getElementById('p-grad-year').value = p.education?.graduation_year ?? '';
-  document.getElementById('p-cgpa').value = p.education?.cgpa ?? '';
-  document.getElementById('p-tenth').value = p.education?.tenth_percent ?? '';
-  document.getElementById('p-twelfth').value = p.education?.twelfth_percent ?? '';
-  document.getElementById('p-backlogs').value = p.education?.active_backlogs ?? 0;
-  document.getElementById('p-relocate').value = (p.open_to_relocate || []).join(', ');
-  document.getElementById('p-skills').value = (p.skills || []).join(', ');
-}
-
-document.getElementById('profile-form').addEventListener('submit', async (e) => {
+$('#check-form').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const base = state.profile || {};
-  const updated = {
-    ...base,
-    name: document.getElementById('p-name').value,
-    home_country: document.getElementById('p-country').value,
-    location: document.getElementById('p-location').value,
-    experience_years: Number(document.getElementById('p-exp').value || 0),
-    open_to_relocate: document.getElementById('p-relocate').value.split(',').map(s => s.trim()).filter(Boolean),
-    skills: document.getElementById('p-skills').value.split(',').map(s => s.trim()).filter(Boolean),
-    education: {
-      ...(base.education || {}),
-      degree: document.getElementById('p-degree').value,
-      branch: document.getElementById('p-branch').value,
-      graduation_year: document.getElementById('p-grad-year').value ? Number(document.getElementById('p-grad-year').value) : null,
-      cgpa: document.getElementById('p-cgpa').value ? Number(document.getElementById('p-cgpa').value) : null,
-      tenth_percent: document.getElementById('p-tenth').value ? Number(document.getElementById('p-tenth').value) : null,
-      twelfth_percent: document.getElementById('p-twelfth').value ? Number(document.getElementById('p-twelfth').value) : null,
-      active_backlogs: Number(document.getElementById('p-backlogs').value || 0),
-    },
-  };
-  const res = await fetch('/api/profile', {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(updated),
-  });
-  if (res.ok) {
-    state.profile = await res.json();
-    document.getElementById('profile-save-status').textContent = 'Saved to profile.yaml';
-    setTimeout(() => { document.getElementById('profile-save-status').textContent = ''; }, 2000);
-  }
+  const url = $('#c-url').value.trim();
+  const text = $('#c-text').value.trim();
+  if (!url && !text) { toast('Add a link or paste the text.'); return; }
+  $('#c-go').disabled = true;
+  $('#c-status').textContent = 'Reading the posting';
+  try {
+    const d = await api('/api/extract', { method: 'POST', body: { url: url || null, text: text || null } });
+    const box = $('#c-result');
+    box.innerHTML = detailHtml({ fingerprint: '', is_new: false, sites_found_on: [d.requirements.source_site], ...d }, { saved: false });
+    box.hidden = false;
+    $('#c-status').textContent = '';
+    box.scrollIntoView({ block: 'start' });
+  } catch (err) { $('#c-status').textContent = err.message; } finally { $('#c-go').disabled = false; }
 });
 
-initSites();
+/* ---------- history ---------- */
+
+let runs = [];
+async function loadHistory() {
+  runs = (await api('/api/runs')).runs;
+  const word = { completed: '', running: 'Running', failed: 'Failed', cancelled: 'Stopped' };
+  $('#runs').innerHTML = runs.map((r, i) => `<div class="run"><strong>${esc(r.roles.join(', '))}</strong>
+    <span class="dim">${esc(new Date(r.created_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }))}. ${word[r.status] ? `${word[r.status]}. ` : ''}${plural(r.total_deduped, 'job')}, ${r.new_jobs_count} new${r.extraction_failures ? `, ${r.extraction_failures} not analysed` : ''}.</span>
+    <div class="row"><button type="button" class="btn quiet" data-open="${i}">Open</button>${r.request ? `<button type="button" class="btn quiet" data-again="${i}">Search again</button>` : ''}</div></div>`).join('')
+    || '<p class="none">Your searches will be listed here.</p>';
+}
+$('#runs').addEventListener('click', async (e) => {
+  const { open, again } = e.target.dataset;
+  if (open === undefined && again === undefined) return;
+  const run = runs[Number(open ?? again)];
+  location.hash = '#search';
+  if (again !== undefined) { startSearch(run.request); return; }
+  if (run.run_id === state.live) return;
+  await openRun(run.run_id).catch((err) => toast(err.message));
+  $('#results').scrollIntoView();
+});
+
+/* ---------- sites ---------- */
+
+function drawSites() {
+  const q = $('#s-q').value.trim().toLowerCase();
+  const [region, cat, access] = ['#s-region', '#s-cat', '#s-access'].map((s) => $(s).value);
+  const list = state.sites.filter((s) => (!region || s.region === region) && (!cat || s.category === cat) && (!access || s.access === access)
+    && (!q || `${s.name} ${s.url} ${s.notes}`.toLowerCase().includes(q)));
+  $('#s-count').textContent = plural(list.length, 'site');
+  $('#site-rows').innerHTML = list.map((s) => `<div class="site" data-id="${s.id}">
+    <div><a href="${href(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.name)}</a><small>${esc([s.country || s.region, catName(s.category)].join(', '))}</small></div>
+    <small>${s.last_status ? `Last search: ${esc(s.last_status)}${s.last_jobs_found ? `, ${plural(s.last_jobs_found, 'job')}` : ''}` : 'Not searched yet'}</small>
+    <select aria-label="How ${esc(s.name)} is searched" data-k="access">${Object.entries(ACCESS).filter(([k]) => k !== 'custom').map(([k, v]) => `<option value="${k}" ${s.access === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
+    <input aria-label="Note for ${esc(s.name)}" data-k="notes" placeholder="Add a note" value="${esc(s.notes)}"></div>`).join('');
+}
+const catName = (c) => c.replace(/_/g, ' ').replace(/\b(ai|intl|un)\b/g, (w) => ({ ai: 'AI', intl: 'international', un: 'UN' }[w]));
+['#s-q', '#s-region', '#s-cat', '#s-access'].forEach((s) => $(s).addEventListener('input', drawSites));
+$('#site-rows').addEventListener('change', async (e) => {
+  const id = Number(e.target.closest('.site').dataset.id);
+  try {
+    const updated = await api(`/api/sites/${id}/override`, { method: 'PUT', body: { [e.target.dataset.k]: e.target.value } });
+    state.sites[state.sites.findIndex((s) => s.id === id)] = updated;
+    drawPicker();
+    toast(`${updated.name} saved.`);
+  } catch (err) { toast(err.message); }
+});
+
+/* ---------- profile ---------- */
+
+const P = { '#p-name': 'name', '#p-loc': 'location', '#p-country': 'home_country' };
+const E = { '#p-degree': 'degree', '#p-branch': 'branch' };
+const N = { '#p-year': 'graduation_year', '#p-cgpa': 'cgpa', '#p-10': 'tenth_percent', '#p-12': 'twelfth_percent' };
+const LEVELS = ['basic', 'intermediate', 'conversational', 'fluent', 'native'];
+const langRow = (l = { language: '', level: 'fluent' }) => `<div><input aria-label="Language" value="${esc(l.language)}"><select aria-label="Level">${[...new Set([...LEVELS, l.level])].map((v) => `<option value="${esc(v)}" ${v === l.level ? 'selected' : ''}>${esc(v[0].toUpperCase() + v.slice(1))}</option>`).join('')}</select><button type="button" class="icon-btn" aria-label="Remove language">×</button></div>`;
+
+function fillProfile() {
+  const p = state.profile;
+  if (!p) return;
+  for (const [id, k] of Object.entries(P)) $(id).value = p[k] ?? '';
+  for (const [id, k] of Object.entries({ ...E, ...N })) $(id).value = p.education[k] ?? '';
+  $('#p-exp').value = p.experience_years;
+  $('#p-back').value = p.education.active_backlogs;
+  tokens.skills.set(p.skills); tokens.relocate.set(p.open_to_relocate); tokens.auth.set(p.work_authorization);
+  $('#p-langs').innerHTML = p.languages.map(langRow).join('');
+  $('#p-abroad').checked = p.open_to_abroad;
+  $('#p-visa').checked = p.needs_visa_sponsorship_abroad;
+}
+$('#p-lang-add').addEventListener('click', () => { $('#p-langs').insertAdjacentHTML('beforeend', langRow()); $('#p-langs div:last-child input').focus(); });
+$('#p-langs').addEventListener('click', (e) => { if (e.target.closest('button')) e.target.closest('div').remove(); });
+$('#profile-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const num = (id) => ($(id).value === '' ? null : Number($(id).value));
+  const body = { ...state.profile, education: { ...state.profile.education } };
+  for (const [id, k] of Object.entries(P)) body[k] = $(id).value.trim();
+  for (const [id, k] of Object.entries(E)) body.education[k] = $(id).value.trim();
+  for (const [id, k] of Object.entries(N)) body.education[k] = num(id);
+  body.experience_years = num('#p-exp') ?? 0;
+  body.education.active_backlogs = num('#p-back') ?? 0;
+  body.skills = tokens.skills.get(); body.open_to_relocate = tokens.relocate.get(); body.work_authorization = tokens.auth.get();
+  body.languages = $$('#p-langs div').map((d) => ({ language: $('input', d).value.trim(), level: $('select', d).value })).filter((l) => l.language);
+  body.open_to_abroad = $('#p-abroad').checked;
+  body.needs_visa_sponsorship_abroad = $('#p-visa').checked;
+  try {
+    state.profile = await api('/api/profile', { method: 'PUT', body });
+    drawAgainst();
+    $('#p-status').textContent = 'Saved. New searches will use it.';
+    setTimeout(() => { $('#p-status').textContent = ''; }, 4000);
+  } catch (err) { $('#p-status').textContent = err.message; }
+});
+function drawAgainst() {
+  const p = state.profile;
+  const bits = [[p.education.degree, p.education.branch].filter(Boolean).join(' '), p.education.graduation_year, `${plural(p.experience_years, 'year')} of experience`, plural(p.skills.length, 'skill')].filter(Boolean);
+  $('#against').innerHTML = `Compared with your profile: ${esc(bits.join(', '))}. <a href="#profile">Edit</a>`;
+}
+
+/* ---------- start ---------- */
+
+async function start() {
+  const [sites, profile, status, history] = await Promise.all([api('/api/sites'), api('/api/profile'), api('/api/status'), api('/api/runs')]);
+  state.sites = sites.sites; state.presets = sites.presets; state.profile = profile;
+  const fill = (sel, values, name = (v) => v) => { $(sel).insertAdjacentHTML('beforeend', [...new Set(values)].sort().map((v) => `<option value="${esc(v)}">${esc(name(v))}</option>`).join('')); };
+  fill('#pick-region', state.sites.map((s) => s.region)); fill('#s-region', state.sites.map((s) => s.region));
+  fill('#s-cat', state.sites.map((s) => s.category), (c) => { const n = catName(c); return n[0].toUpperCase() + n.slice(1); });
+  if (!status.llm_ready) {
+    $('#notice').innerHTML = 'JobScope needs an AI key to read postings. Add <code>GEMINI_API_KEY</code> or <code>GROQ_API_KEY</code> to the <code>.env</code> file, then restart.';
+    $('#notice').hidden = false;
+  }
+  const form = store.get('form', null);
+  tokens.roles.set(form?.roles?.length ? form.roles : profile.target_roles.length ? profile.target_roles.slice(0, 5) : ['AI Engineer']);
+  tokens.places.set(form?.places || []);
+  writeFilters(form?.filters || {});
+  $('#custom').value = form?.custom || '';
+  drawAgainst();
+  if (form && !form.preset) { state.picked = new Set(form.picked); drawPresets(); drawPicker(); } else applyPreset(form?.preset || 'remote_worldwide');
+  route();
+  const live = history.runs.find((r) => r.status === 'running');
+  const last = history.runs.find((r) => r.total_deduped) || history.runs.find((r) => r.status !== 'running');
+  if (last) await openRun(last.run_id);
+  else $('#empty').hidden = false;
+  if (live) follow(live.run_id);
+}
+start().catch((e) => { $('#notice').textContent = e.message; $('#notice').hidden = false; route(); });

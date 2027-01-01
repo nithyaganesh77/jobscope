@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import sys
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -14,6 +15,7 @@ from rich.table import Table
 
 from app.config import ensure_profile_file, get_settings
 from app.export import export_csv, export_json, export_markdown, export_txt
+from app.export.csv_export import format_skills
 from app.models.search import ExperienceLevel, JobType, SearchRequest, WorkMode
 from app.pipeline.runner import RunManager, extract_single_jd
 from app.registry import load_sites
@@ -22,6 +24,15 @@ from app.storage.db import Database
 
 cli = typer.Typer(name="jobscope", help="JobScope v2 — Worldwide Job Finder & Eligibility Extractor")
 console = Console()
+
+
+@cli.callback()
+def _main() -> None:
+    """Runs before every command."""
+    # Output sent to a file on Windows uses an old encoding that cannot hold every job title
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
 
 
 @cli.command("sites")
@@ -84,21 +95,22 @@ def cmd_search(
     cache = HttpCache(db, default_ttl_hours=cfg.CACHE_TTL_HOURS)
     manager = RunManager(db=db, cache=cache, settings=cfg)
 
-    site_ids = [int(x.strip()) for x in sites.split(",") if x.strip()] if sites else []
+    try:
+        site_ids = [int(x.strip()) for x in sites.split(",") if x.strip()] if sites else []
+    except ValueError as exc:
+        raise typer.BadParameter("Use site numbers, for example 169,173. See 'python -m jobscope sites'.", param_hint="--sites") from exc
     role_list = [r.strip() for r in roles.split(",") if r.strip()]
     loc_list = [l.strip() for l in locations.split(",") if l.strip()] if locations else []
     country_list = [c.strip() for c in countries.split(",") if c.strip()] if countries else []
 
-    jt_first = job_type.split(",")[0].strip().lower()
     try:
-        jt_enum = JobType(jt_first)
-    except ValueError:
-        jt_enum = JobType.ANY
-
+        job_types = [JobType(t.strip().lower()) for t in job_type.split(",") if t.strip()]
+    except ValueError as exc:
+        raise typer.BadParameter(f"{exc}. Choose from: {', '.join(t.value for t in JobType)}", param_hint="--job-type") from exc
     try:
         exp_enum = ExperienceLevel(exp.strip().lower())
-    except ValueError:
-        exp_enum = ExperienceLevel.ANY
+    except ValueError as exc:
+        raise typer.BadParameter(f"{exc}. Choose from: {', '.join(e.value for e in ExperienceLevel)}", param_hint="--exp") from exc
 
     req = SearchRequest(
         sites=site_ids,
@@ -109,7 +121,7 @@ def cmd_search(
         countries=country_list,
         work_mode=WorkMode.REMOTE if remote else WorkMode.ANY,
         visa_sponsorship_required=visa,
-        job_type=jt_enum,
+        job_types=job_types,
         experience_level=exp_enum,
         max_jobs_total=max_jobs,
         max_jobs_per_site=max_per_site,
@@ -122,9 +134,17 @@ def cmd_search(
     run_id = datetime.now(timezone.utc).strftime("run_%Y%m%d_%H%M%S_") + uuid.uuid4().hex[:6]
     summary, records = asyncio.run(manager.execute_run(run_id, req))
 
+    if summary.status != "completed":
+        console.print(f"[red]{summary.error}[/red]")
+        raise typer.Exit(code=1)
+    if summary.extraction_failures:
+        reasons = {r.requirements.extraction_error for r in records if r.eligibility.analysis_failed}
+        console.print(f"[yellow]{summary.extraction_failures} jobs could not be analysed: {'; '.join(filter(None, reasons))}[/yellow]")
+
     out.mkdir(parents=True, exist_ok=True)
     (out / f"{run_id}.json").write_text(export_json(records, summary), encoding="utf-8")
-    (out / f"{run_id}.csv").write_text(export_csv(records), encoding="utf-8")
+    # The CSV already ends its lines with \r\n; Windows would turn that into a blank row after every job
+    (out / f"{run_id}.csv").write_text(export_csv(records), encoding="utf-8", newline="")
     (out / f"{run_id}.txt").write_text(export_txt(records), encoding="utf-8")
     (out / f"{run_id}.md").write_text(export_markdown(records), encoding="utf-8")
 
@@ -146,8 +166,8 @@ def cmd_search(
             r.job_title,
             ", ".join(r.location) or r.country or "—",
             r.work_authorization.visa_sponsorship,
-            f"{e.skills_match_percent}%",
-            e.verdict.value,
+            f"{format_skills(e.skills_match_percent)}%",
+            "Not analysed" if e.analysis_failed else e.verdict.value,
             "NEW" if rec.is_new else "",
             ", ".join(rec.sites_found_on),
         )
@@ -178,12 +198,29 @@ def cmd_extract(
 
     req, elig = asyncio.run(extract_single_jd(text=text, url=url, settings=cfg, db=db, cache=cache))
     console.print(f"[bold]{req.company} — {req.job_title}[/bold]")
-    console.print(f"Verdict: [cyan]{elig.verdict.value}[/cyan] | Skills Match: {elig.skills_match_percent}%")
+    console.print(f"Verdict: [cyan]{elig.verdict.value}[/cyan] | Skills Match: {format_skills(elig.skills_match_percent)}%")
     console.print(f"Visa: {req.work_authorization.visa_sponsorship} | Mode: {req.work_mode or 'N/A'}")
     console.print(f"Resume keywords to add: {', '.join(elig.resume_keywords_to_add) or 'None'}")
     console.print(f"Missing required skills: {', '.join(elig.missing_required_skills) or 'None'}")
     if elig.caution_flags:
         console.print(f"[yellow]Caution: {'; '.join(elig.caution_flags)}[/yellow]")
+
+
+@cli.command("serve")
+def cmd_serve(open_browser: bool = typer.Option(True, "--open/--no-open", help="Open JobScope in your browser")):
+    """Start the web app on the HOST and PORT from .env."""
+    import threading
+    import webbrowser
+
+    import uvicorn
+
+    cfg = get_settings()
+    url = f"http://{'127.0.0.1' if cfg.HOST == '0.0.0.0' else cfg.HOST}:{cfg.PORT}"
+    console.print(f"JobScope is running at [bold]{url}[/bold]. Press Ctrl+C to stop.")
+    if open_browser:
+        threading.Timer(1.5, webbrowser.open, args=[url]).start()
+    # No reload: on Windows it switches to an event loop that cannot start the crawler's browser
+    uvicorn.run("app.main:app", host=cfg.HOST, port=cfg.PORT)
 
 
 if __name__ == "__main__":

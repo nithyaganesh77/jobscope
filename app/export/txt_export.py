@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import defaultdict
 
 from app.models.eligibility import Verdict
+from app.export.csv_export import format_skills
 from app.models.job import JobRecord
 
 
@@ -30,7 +31,7 @@ def export_txt(records: list[JobRecord]) -> str:
             r = rec.requirements
             e = rec.eligibility
             lines.append(f"{idx}. {r.company} — {r.job_title} [{'NEW' if rec.is_new else 'SEEN'}]")
-            lines.append(f"   Location: {', '.join(r.location) or r.country or 'Not mentioned'} | Mode: {r.work_mode or 'N/A'} | Skills: {e.skills_match_percent}%")
+            lines.append(f"   Location: {', '.join(r.location) or r.country or 'Not mentioned'} | Mode: {r.work_mode or 'N/A'} | Skills: {format_skills(e.skills_match_percent)}%")
             lines.append(f"   Visa: {r.work_authorization.visa_sponsorship} | Verified Employer Site: {r.verified_on_employer_site}")
             lines.append(f"   Apply: {r.apply_url}")
             if e.missing_required_skills:

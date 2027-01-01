@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional
+from typing import Any, Optional
 
 import httpx
 from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
@@ -11,6 +11,9 @@ from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_ex
 from app.config import get_settings
 from app.crawler.permission import BlockDetection, DomainPolitenessGate, detect_block
 from app.storage.cache import HttpCache
+
+
+SETTLE_MS = 8000
 
 
 @dataclass
@@ -111,7 +114,7 @@ async def polite_fetch(
             blk = detect_block(200, body, final_url)
 
     if cache is not None and not blk.blocked and resp.status_code == 200:
-        cache.set(url, resp.status_code, body, content_type=ctype, ttl_hours=ttl_hours)
+        cache.set(url, resp.status_code, body, content_type=ctype, ttl_hours=ttl_hours, final_url=final_url)
 
     return FetchResult(
         url=url,
@@ -134,6 +137,21 @@ def _looks_js_shell(body: str, content_type: str) -> bool:
     return False
 
 
+async def open_page(page: Any, url: str) -> Any:
+    """Load a page and give its scripts time to draw. Pages with constant background traffic never go idle, so that is not an error."""
+    resp = await page.goto(url, wait_until="domcontentloaded", timeout=20000)
+    await settle(page)
+    return resp
+
+
+async def settle(page: Any) -> None:
+    try:
+        await page.wait_for_load_state("networkidle", timeout=SETTLE_MS)
+    except Exception as exc:
+        if type(exc).__name__ != "TimeoutError":
+            raise
+
+
 async def _fetch_with_playwright(url: str, gate: DomainPolitenessGate) -> str:
     """Render JS-heavy page via Playwright Chromium when allowed."""
     try:
@@ -143,7 +161,7 @@ async def _fetch_with_playwright(url: str, gate: DomainPolitenessGate) -> str:
             browser = await p.chromium.launch(headless=True)
             context = await browser.new_context(user_agent=gate.user_agent)
             page = await context.new_page()
-            await page.goto(url, wait_until="networkidle", timeout=20000)
+            await open_page(page, url)
             html = await page.content()
             await browser.close()
             return html

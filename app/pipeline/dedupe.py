@@ -9,6 +9,7 @@ from typing import Optional
 from rapidfuzz import fuzz
 
 from app.models.job import JobRecord
+from app.pipeline.geo import normalize_city_text
 
 
 def _norm(text: str) -> str:
@@ -32,19 +33,40 @@ def compute_fingerprint(
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:20]
 
 
+# Titles that differ in one of these words are different jobs, however similar the rest is
+_LEVEL_WORDS = {
+    "intern", "internship", "trainee", "apprentice", "graduate", "junior", "jr", "associate", "mid", "senior", "sr",
+    "staff", "principal", "lead", "head", "manager", "director", "vp", "i", "ii", "iii", "iv", "1", "2", "3", "4",
+}
+_ANYWHERE = {"", "remote", "worldwide", "anywhere", "anywhere in the world", "global"}
+
+
+def _same_title(a: str, b: str) -> bool:
+    ta, tb = set(a.split()), set(b.split())
+    if (ta & _LEVEL_WORDS) != (tb & _LEVEL_WORDS):
+        return False
+    return fuzz.token_sort_ratio(a, b) >= 90
+
+
+def _same_place(a: JobRecord, b: JobRecord) -> bool:
+    ra, rb = a.requirements, b.requirements
+    pa = _norm(normalize_city_text(ra.location[0] if ra.location else (ra.country or "")))
+    pb = _norm(normalize_city_text(rb.location[0] if rb.location else (rb.country or "")))
+    if pa in _ANYWHERE or pb in _ANYWHERE or (ra.work_mode == "remote" and rb.work_mode == "remote"):
+        return True
+    return fuzz.token_set_ratio(pa, pb) >= 85
+
+
 def _are_duplicates(a: JobRecord, b: JobRecord) -> bool:
     ra, rb = a.requirements, b.requirements
-    comp_a, comp_b = _norm(ra.company), _norm(rb.company)
-    if ra.job_id and rb.job_id and _norm(ra.job_id) == _norm(rb.job_id) and fuzz.token_set_ratio(comp_a, comp_b) >= 85:
-        return True
-
-    loc_a = _norm(ra.location[0] if ra.location else (ra.country or ""))
-    loc_b = _norm(rb.location[0] if rb.location else (rb.country or ""))
-    str_a = f"{comp_a} {_norm(ra.job_title)} {loc_a}".strip()
-    str_b = f"{comp_b} {_norm(rb.job_title)} {loc_b}".strip()
-    if fuzz.token_set_ratio(str_a, str_b) >= 90 and fuzz.token_set_ratio(comp_a, comp_b) >= 85:
-        return True
-    return False
+    if fuzz.token_set_ratio(_norm(ra.company), _norm(rb.company)) < 85:
+        return False
+    if ra.job_id and rb.job_id:
+        if _norm(ra.job_id) == _norm(rb.job_id):
+            return True
+        if ra.source_site == rb.source_site:
+            return False  # one site gave them different IDs, so they are different openings
+    return _same_title(_norm(ra.job_title), _norm(rb.job_title)) and _same_place(a, b)
 
 
 def _choose_preferred(a: JobRecord, b: JobRecord) -> JobRecord:

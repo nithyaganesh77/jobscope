@@ -5,7 +5,11 @@ from __future__ import annotations
 from typing import Any, Optional
 from urllib.parse import quote_plus, urlparse
 
+from app.pipeline.fetch import settle
 from app.storage.db import Database
+
+
+RESULTS_MS = 2500
 
 
 def build_url_from_template(template: str, query: str, location: str = "") -> str:
@@ -25,6 +29,26 @@ def get_saved_search_url(db: Optional[Database], base_url: str, query: str, loca
     return None
 
 
+async def find_search_box(page: Any) -> Any:
+    """The first visible search input, or None."""
+    # Only boxes a person can see: hidden fields such as "__RequestVerificationToken" also contain a "q"
+    q_selectors = [
+        'input[name="q" i]',
+        'input[name="query" i]',
+        'input[name*="search" i]',
+        'input[name*="keyword" i]',
+        'input[placeholder*="job" i]',
+        'input[placeholder*="role" i]',
+        'input[placeholder*="search" i]',
+        'input[type="search"]',
+    ]
+    for sel in q_selectors:
+        box = page.locator(f"{sel}:visible").first
+        if await box.count() > 0:
+            return box
+    return None
+
+
 async def discover_and_submit_search(
     page: Any,
     base_url: str,
@@ -33,15 +57,6 @@ async def discover_and_submit_search(
     db: Optional[Database] = None,
 ) -> Optional[str]:
     """Attempt to locate a search input, fill query (+ location), submit, and save template."""
-    q_selectors = [
-        'input[name*="q" i]',
-        'input[name*="search" i]',
-        'input[name*="keyword" i]',
-        'input[placeholder*="job" i]',
-        'input[placeholder*="role" i]',
-        'input[placeholder*="search" i]',
-        'input[type="search"]',
-    ]
     loc_selectors = [
         'input[name*="loc" i]',
         'input[name*="city" i]',
@@ -50,13 +65,7 @@ async def discover_and_submit_search(
         'input[placeholder*="city" i]',
     ]
 
-    q_input = None
-    for sel in q_selectors:
-        loc_el = page.locator(sel).first
-        if await loc_el.count() > 0:
-            q_input = loc_el
-            break
-
+    q_input = await find_search_box(page)
     if q_input is None:
         return None
 
@@ -64,12 +73,19 @@ async def discover_and_submit_search(
         await q_input.fill(query)
         if location:
             for lsel in loc_selectors:
-                l_el = page.locator(lsel).first
+                l_el = page.locator(f"{lsel}:visible").first
                 if await l_el.count() > 0:
                     await l_el.fill(location)
                     break
+        before = page.url
         await q_input.press("Enter")
-        await page.wait_for_load_state("networkidle", timeout=8000)
+        try:
+            await page.wait_for_url(lambda u: u != before, wait_until="domcontentloaded", timeout=6000)
+        except Exception:
+            pass  # results may be drawn on the same address
+        # Sites that change the address by script fetch the results afterwards, when the page already counts as loaded
+        await page.wait_for_timeout(RESULTS_MS)
+        await settle(page)
     except Exception:
         return None
 

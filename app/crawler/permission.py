@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 import time
 from dataclasses import dataclass
 from typing import Optional
@@ -47,6 +48,15 @@ _LOGIN_MARKERS = (
 )
 
 
+def _visible_text(body: str) -> str:
+    stripped = re.sub(r"(?is)<(script|style|noscript|template)\b.*?</\1>", " ", body or "")
+    return re.sub(r"\s+", " ", re.sub(r"(?s)<[^>]+>", " ", stripped)).strip()
+
+
+# A challenge page shows almost nothing else. Ordinary job pages embed reCAPTCHA in their apply form.
+_CHALLENGE_PAGE_MAX_TEXT = 1200
+
+
 def detect_block(
     status_code: Optional[int],
     body: str = "",
@@ -66,7 +76,7 @@ def detect_block(
     lower = (body or "").lower()
     url_lower = (final_url or "").lower()
 
-    if any(m in lower for m in _CAPTCHA_MARKERS):
+    if any(m in lower for m in _CAPTCHA_MARKERS) and len(_visible_text(body)) < _CHALLENGE_PAGE_MAX_TEXT:
         return BlockDetection(True, "anti-bot challenge", "CAPTCHA / anti-bot verification page detected")
 
     if any(m in lower for m in _LOGIN_MARKERS) or "/login" in url_lower or "/signin" in url_lower:
@@ -93,7 +103,7 @@ class DomainPolitenessGate:
         self._domain_locks: dict[str, asyncio.Lock] = {}
         self._last_request_ts: dict[str, float] = {}
         self._robots_cache: dict[str, Optional[RobotFileParser]] = {}
-        self._robots_lock = asyncio.Lock()
+        self._robots_locks: dict[str, asyncio.Lock] = {}
 
     def _get_domain_lock(self, domain: str) -> asyncio.Lock:
         if domain not in self._domain_locks:
@@ -112,7 +122,7 @@ class DomainPolitenessGate:
         origin = f"{parsed.scheme}://{parsed.netloc}"
         robots_url = f"{origin}/robots.txt"
 
-        async with self._robots_lock:
+        async with self._robots_locks.setdefault(origin, asyncio.Lock()):
             if origin not in self._robots_cache:
                 parser: Optional[RobotFileParser] = RobotFileParser()
                 parser.set_url(robots_url)

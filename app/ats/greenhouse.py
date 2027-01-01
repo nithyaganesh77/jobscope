@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import json
 from typing import Optional
 
@@ -21,7 +22,7 @@ def parse_greenhouse_payload(payload: dict, board_token: str) -> list[JobListing
         loc = (item.get("location") or {}).get("name", "") if isinstance(item.get("location"), dict) else ""
         abs_url = item.get("absolute_url") or f"https://boards.greenhouse.io/{board_token}/jobs/{item.get('id', '')}"
         company_name = item.get("company_name") or board_token.replace("-", " ").title()
-        content = item.get("content") or ""
+        content = html.unescape(item.get("content") or "")  # the API returns escaped HTML
         work_mode = "remote" if "remote" in loc.lower() else None
         listings.append(
             JobListing(

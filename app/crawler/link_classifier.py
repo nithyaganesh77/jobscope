@@ -58,6 +58,7 @@ def extract_candidate_links(html: str, base_url: str) -> list[CandidateLink]:
     """Collect unique HTTP(S) anchor links with visible text from HTML."""
     soup = BeautifulSoup(html or "", "lxml")
     seen: set[str] = set()
+    here = base_url.split("#")[0].rstrip("/")
     out: list[CandidateLink] = []
     for a in soup.find_all("a", href=True):
         href = str(a["href"]).strip()
@@ -67,14 +68,27 @@ def extract_candidate_links(html: str, base_url: str) -> list[CandidateLink]:
         parsed = urlparse(abs_url)
         if parsed.scheme not in ("http", "https"):
             continue
-        if abs_url in seen:
-            continue
+        if abs_url in seen or abs_url.split("#")[0].rstrip("/") == here:
+            continue  # a results page's link to itself is not a job
         seen.add(abs_url)
-        text = re.sub(r"\s+", " ", a.get_text(" ", strip=True)).strip()
+        # When the whole card is one link, its heading is the job title
+        label = a.find(["h1", "h2", "h3", "h4", "h5", "h6"]) or a
+        text = re.sub(r"\s+", " ", label.get_text(" ", strip=True) or a.get_text(" ", strip=True)).strip()
         if not text or len(text) < 3:
             continue
         out.append(CandidateLink(url=abs_url, text=text[:140]))
     return out
+
+
+def find_jobs_page(links: list[CandidateLink], base_url: str) -> Optional[str]:
+    """The site's own 'Jobs' page, where the search box is when the home page has none."""
+    host = urlparse(base_url).netloc.lower()
+    for link in links:
+        if urlparse(link.url).netloc.lower() == host and re.fullmatch(
+            r"(?:(?:find|search|browse|view|see|all)\s+)*(?:jobs|vacancies|openings|job search)", link.text.lower()
+        ):
+            return link.url
+    return None
 
 
 def _is_likely_job_heuristic(link: CandidateLink) -> Optional[bool]:

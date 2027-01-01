@@ -96,7 +96,7 @@ class BaseSource(ABC):
             return SourceFetchResult(
                 listings=[],
                 status="error",
-                error=str(exc),
+                error=str(exc) or type(exc).__name__,  # timeouts carry no text
                 docs_url=self.docs_url,
             )
         finally:
@@ -135,11 +135,17 @@ class BaseSource(ABC):
                 return cached.body
 
         req_headers = {"User-Agent": gate.user_agent, **(headers or {})}
-        async with gate.global_sem:
-            await gate.wait_turn(req_url)
-            resp = await client.get(req_url, headers=req_headers, auth=auth, follow_redirects=True)
-            resp.raise_for_status()
-            body = resp.text
+        for attempt in range(3):
+            try:
+                async with gate.global_sem:
+                    await gate.wait_turn(req_url)
+                    resp = await client.get(req_url, headers=req_headers, auth=auth, follow_redirects=True)
+                break
+            except httpx.TransportError:  # a dropped connection or timeout: one blip must not lose the whole site
+                if attempt == 2:
+                    raise
+        resp.raise_for_status()
+        body = resp.text
 
         if cache is not None:
             cache.set(

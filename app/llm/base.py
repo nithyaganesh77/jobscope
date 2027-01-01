@@ -2,14 +2,19 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
+import logging
 import re
+import time
 from abc import ABC, abstractmethod
 from typing import Any, Callable, Optional, Type, TypeVar
 
 from pydantic import BaseModel
 
 from app.config import Settings, get_settings
+
+logger = logging.getLogger("jobscope.llm")
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -74,13 +79,55 @@ class FakeLLMProvider(LLMProvider):
         return json.loads(strip_json_fences(raw))
 
 
-class FallbackLLMProvider(LLMProvider):
-    """Calls primary provider and falls back to secondary on runtime API failure."""
+class LLMUnavailableError(RuntimeError):
+    """Every configured provider failed. The message is safe to show to the user."""
 
-    def __init__(self, primary: LLMProvider, secondary: Optional[LLMProvider] = None):
+
+def describe_llm_error(exc: BaseException) -> tuple[str, str]:
+    """Classify an SDK error as 'rate' | 'quota' | 'config' | 'transient' | 'output', with a short plain reason."""
+    text = str(exc)
+    low = text.lower()
+    code = getattr(exc, "status_code", None) or getattr(exc, "code", None)
+    if isinstance(exc, json.JSONDecodeError):
+        return "output", "returned text that was not valid JSON"
+    if code == 429 or "429" in low or "resource_exhausted" in low or "rate limit" in low:
+        if "perday" in low.replace("_", "").replace(" ", "") or "tokens per day" in low or "requests per day" in low:
+            return "quota", "daily free limit reached"
+        return "rate", "rate limited"
+    if code in (401, 403) or "api key not valid" in low or "invalid api key" in low or "permission_denied" in low:
+        return "config", "API key was rejected"
+    if code == 404 or "decommissioned" in low or "no longer available" in low or "model_not_found" in low or "is not found" in low:
+        return "config", "model is retired or unavailable"
+    if code == 413 or "request too large" in low:
+        return "output", "posting is too long for this model"
+    if code == 400:
+        return "output", "rejected the request"
+    if isinstance(exc, (asyncio.TimeoutError, TimeoutError)):
+        return "transient", "timed out"
+    return "transient", f"request failed ({type(exc).__name__})"
+
+
+def _retry_delay(exc: BaseException, attempt: int) -> float:
+    m = re.search(r"(?:retry(?:delay)?[^0-9]{0,20}|try again in )(\d+(?:\.\d+)?)\s*(ms|s)?", str(exc), flags=re.IGNORECASE)
+    if m:
+        seconds = float(m.group(1)) / (1000 if (m.group(2) or "").lower() == "ms" else 1)
+        return min(max(seconds, 1.0), 60.0)
+    return min(5.0 * (2**attempt), 40.0)
+
+
+class FallbackLLMProvider(LLMProvider):
+    """Tries each provider in order, waits out rate limits, and reports why all of them failed."""
+
+    max_rounds = 4
+    disable_seconds = 600.0
+
+    def __init__(self, primary: LLMProvider, secondary: Optional[LLMProvider] = None, timeout: float = 90.0):
+        self.providers = [p for p in (primary, secondary) if p is not None]
         self.primary = primary
         self.secondary = secondary
         self.name = primary.name
+        self.timeout = timeout
+        self._disabled: dict[int, tuple[float, str]] = {}
 
     async def generate_json(
         self,
@@ -88,12 +135,30 @@ class FallbackLLMProvider(LLMProvider):
         user_prompt: str,
         schema: Optional[Type[T]] = None,
     ) -> dict[str, Any]:
-        try:
-            return await self.primary.generate_json(system_prompt, user_prompt, schema=schema)
-        except Exception:
-            if self.secondary is not None:
-                return await self.secondary.generate_json(system_prompt, user_prompt, schema=schema)
-            raise
+        reasons: dict[str, str] = {}
+        for attempt in range(self.max_rounds):
+            delays: list[float] = []
+            for idx, provider in enumerate(self.providers):
+                until, why = self._disabled.get(idx, (0.0, ""))
+                if until > time.monotonic():
+                    reasons[provider.name] = why
+                    continue
+                try:
+                    return await asyncio.wait_for(
+                        provider.generate_json(system_prompt, user_prompt, schema=schema), timeout=self.timeout
+                    )
+                except Exception as exc:
+                    kind, reason = describe_llm_error(exc)
+                    reasons[provider.name] = reason
+                    logger.warning("%s: %s (%s)", provider.name, reason, kind)
+                    if kind in ("config", "quota"):
+                        self._disabled[idx] = (time.monotonic() + self.disable_seconds, reason)
+                    elif kind in ("rate", "transient"):
+                        delays.append(_retry_delay(exc, attempt))
+            if not delays or attempt == self.max_rounds - 1:
+                break
+            await asyncio.sleep(min(delays))
+        raise LLMUnavailableError("; ".join(f"{name.title()}: {why}" for name, why in reasons.items()) or "AI unavailable")
 
 
 def get_llm_provider(settings: Optional[Settings] = None) -> LLMProvider:
@@ -116,14 +181,14 @@ def get_llm_provider(settings: Optional[Settings] = None) -> LLMProvider:
 
     if preferred == "groq":
         if groq_p:
-            return FallbackLLMProvider(groq_p, gemini_p)
+            return FallbackLLMProvider(groq_p, gemini_p, timeout=cfg.LLM_TIMEOUT_SECONDS)
         if gemini_p:
-            return gemini_p
+            return FallbackLLMProvider(gemini_p, timeout=cfg.LLM_TIMEOUT_SECONDS)
     else:
         if gemini_p:
-            return FallbackLLMProvider(gemini_p, groq_p)
+            return FallbackLLMProvider(gemini_p, groq_p, timeout=cfg.LLM_TIMEOUT_SECONDS)
         if groq_p:
-            return groq_p
+            return FallbackLLMProvider(groq_p, timeout=cfg.LLM_TIMEOUT_SECONDS)
 
     raise LLMConfigurationError(
         "No LLM API key configured. Set GEMINI_API_KEY or GROQ_API_KEY in your .env file."

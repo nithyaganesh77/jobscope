@@ -1,375 +1,190 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>JobScope v2 — Worldwide Job Finder &amp; Eligibility Extractor</title>
-  <link rel="icon" href="data:," />
-  <script src="https://cdn.tailwindcss.com"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JobScope</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231c3fdc'/%3E%3Ccircle cx='14' cy='14' r='6.5' fill='none' stroke='%23fff' stroke-width='3'/%3E%3Cpath d='M19 19l6 6' stroke='%23ffe04a' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E">
+  <script>
+    { const t = localStorage.getItem('jobscope.theme'); if (t) document.documentElement.dataset.theme = t; }
+  </script>
+  <link rel="stylesheet" href="/static/app.css">
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col">
-  <!-- Header -->
-  <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-30">
-    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-white shadow">JS</div>
-        <div>
-          <h1 class="text-lg font-semibold tracking-tight text-white">JobScope <span class="text-xs font-normal text-indigo-400">v2</span></h1>
-          <p class="text-xs text-slate-400">210 Worldwide Job Sites + Employer ATS + Eligibility Extractor</p>
-        </div>
-      </div>
-      <nav class="flex flex-wrap gap-1.5" id="nav-tabs">
-        <button data-tab="search" class="tab-btn px-3 py-1.5 rounded-lg text-sm font-medium bg-indigo-600 text-white">Search &amp; Results</button>
-        <button data-tab="paste" class="tab-btn px-3 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800">Paste JD</button>
-        <button data-tab="sites" class="tab-btn px-3 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800">Sites (210)</button>
-        <button data-tab="history" class="tab-btn px-3 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800">History</button>
-        <button data-tab="profile" class="tab-btn px-3 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800">Profile</button>
-      </nav>
-    </div>
-    <div class="bg-amber-950/50 border-t border-amber-800/40 text-amber-200 text-xs py-1.5 px-4 text-center">
-      Confirm on the employer's official careers page. Never pay a fee for a job.
-    </div>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top">
+    <a class="brand" href="#search" aria-label="JobScope home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="13.5" cy="13.5" r="8" fill="none" stroke="currentColor" stroke-width="3.5"/><path d="M20 20l7.5 7.5" stroke="#ffe04a" stroke-width="4.5" stroke-linecap="round"/></svg>
+      JobScope
+    </a>
+    <nav id="nav" aria-label="Main">
+      <a href="#search" data-view="search"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><span>Jobs</span></a>
+      <a href="#check" data-view="check"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 13l2.5 2.5L16 11"/></svg><span>Check a job</span></a>
+      <a href="#history" data-view="history"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg><span>History</span></a>
+      <a href="#sites" data-view="sites"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c3 3 3 14 0 17M12 3.5c-3 3-3 14 0 17"/></svg><span>Sites</span></a>
+      <a href="#profile" data-view="profile"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1-4.5 4-6 7.5-6s6.5 1.5 7.5 6"/></svg><span>Profile</span></a>
+    </nav>
+    <button id="theme" class="icon-btn" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 010 17z" fill="currentColor"/></svg></button>
   </header>
+  <div id="notice" class="notice" role="status" hidden></div>
 
-  <main class="max-w-7xl w-full mx-auto px-4 py-6 flex-1 space-y-6">
-    <!-- TAB 1: SEARCH & RESULTS -->
-    <section id="tab-search" class="tab-panel space-y-6">
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <!-- Left: Site Picker -->
-        <div class="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4">
-          <div class="flex items-center justify-between">
-            <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-300">1. Choose Sites &amp; Presets</h2>
-            <span id="selected-sites-count" class="text-xs px-2 py-0.5 rounded bg-indigo-950 text-indigo-300 border border-indigo-800">0 selected</span>
+  <main id="main" tabindex="-1">
+    <!-- Jobs -->
+    <section id="view-search" class="view">
+      <form id="search-form" class="hero" autocomplete="off">
+        <div class="wrap">
+          <h1>Find jobs you qualify for</h1>
+          <div class="ask">
+            <div class="field grow">
+              <label for="roles-input">Roles</label>
+              <div class="tokens" id="roles"><input id="roles-input" placeholder="Add a role and press Enter" enterkeyhint="enter"></div>
+            </div>
+            <div class="field">
+              <label for="places-input">Cities</label>
+              <div class="tokens" id="places"><input id="places-input" placeholder="Any city" enterkeyhint="enter"></div>
+            </div>
+            <button id="go" class="btn accent" type="submit">Search jobs</button>
           </div>
+          <div class="presets" id="presets" role="group" aria-label="Where to search"></div>
+          <p class="against" id="against"></p>
+        </div>
+      </form>
 
-          <!-- Presets -->
-          <div>
-            <p class="text-xs text-slate-400 mb-2">Quick Presets:</p>
-            <div id="preset-buttons" class="flex flex-wrap gap-1.5"></div>
-          </div>
+      <div class="wrap">
+        <div class="bar">
+          <button type="button" class="btn quiet" id="toggle-filters" aria-expanded="false" aria-controls="filters">Filters<b id="filter-count" hidden></b></button>
+          <button type="button" class="btn quiet" id="toggle-sites" aria-expanded="false" aria-controls="picker">Sites: <span id="site-count">0</span></button>
+        </div>
 
-          <!-- Site picker filters -->
-          <div class="grid grid-cols-2 gap-2">
-            <select id="picker-region" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
-              <option value="">All Regions</option>
-            </select>
-            <select id="picker-category" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
-              <option value="">All Categories</option>
-            </select>
-            <select id="picker-access" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
-              <option value="">All Access Modes</option>
-              <option value="api">api</option>
-              <option value="rss">rss</option>
-              <option value="auto">auto</option>
-              <option value="manual">manual</option>
-            </select>
-            <input id="picker-search" type="text" placeholder="Filter site name..." class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200" />
-          </div>
-
-          <div class="flex gap-2 text-xs">
-            <button id="btn-select-filtered" type="button" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200">Select filtered</button>
-            <button id="btn-clear-sites" type="button" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-400">Clear selection</button>
-          </div>
-
-          <div id="picker-list" class="max-h-60 overflow-y-auto divide-y divide-slate-800/70 border border-slate-800 rounded-lg bg-slate-950/60"></div>
-
-          <div>
-            <label class="block text-xs text-slate-400 mb-1">Custom Company Careers / ATS URLs (one per line)</label>
-            <textarea id="custom-urls" rows="2" placeholder="https://boards.greenhouse.io/company&#10;https://jobs.lever.co/company" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200"></textarea>
+        <div id="filters" class="panel" hidden>
+          <div class="grid">
+            <div class="field"><label for="countries-input">Countries</label><div class="tokens" id="countries"><input id="countries-input" placeholder="Any country" enterkeyhint="enter"></div></div>
+            <div class="field"><label for="f-exp">Experience</label><select id="f-exp"><option value="any">Any</option><option value="fresher">Fresher, 0 to 1 year</option><option value="1-3">1 to 3 years</option><option value="3-5">3 to 5 years</option></select></div>
+            <div class="field"><label for="f-mode">Work mode</label><select id="f-mode"><option value="any">Any</option><option value="remote">Remote</option><option value="hybrid">Hybrid</option><option value="onsite">On site</option></select></div>
+            <div class="field"><label for="f-days">Posted</label><select id="f-days"><option value="">Any time</option><option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select></div>
+            <fieldset class="field wide"><legend>Job type</legend><div class="checks" id="types"></div></fieldset>
+            <div class="field half"><label for="must-input">Must mention</label><div class="tokens" id="must"><input id="must-input" placeholder="Python" enterkeyhint="enter"></div></div>
+            <div class="field half"><label for="exclude-input">Hide titles with</label><div class="tokens" id="exclude"><input id="exclude-input" placeholder="Senior" enterkeyhint="enter"></div></div>
+            <fieldset class="field wide"><legend>Options</legend><div class="checks">
+              <label><input type="checkbox" id="f-similar" checked> Include similar titles</label>
+              <label><input type="checkbox" id="f-open" checked> Hide remote jobs closed to my country</label>
+              <label><input type="checkbox" id="f-visa"> Hide jobs that refuse visa sponsorship</label>
+              <label><input type="checkbox" id="f-translate" checked> Translate roles for non-English sites</label>
+            </div></fieldset>
+            <div class="field"><label for="f-total">Most jobs to read</label><input type="number" id="f-total" min="1" max="500" value="40"></div>
+            <div class="field"><label for="f-per">Most per site</label><input type="number" id="f-per" min="1" max="100" value="10"></div>
+            <div class="field"><label for="f-pages">Pages per site</label><input type="number" id="f-pages" min="1" max="10" value="3"></div>
+            <div class="field end"><button type="button" class="btn quiet" id="reset-filters">Reset filters</button></div>
           </div>
         </div>
 
-        <!-- Right: Role & Search Filters -->
-        <div class="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4">
-          <div class="flex items-center justify-between">
-            <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-300">2. Roles &amp; Filters</h2>
-            <button id="btn-open-paste-shortcut" type="button" class="text-xs px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-indigo-300">Paste JD instead &rarr;</button>
+        <div id="picker" class="panel" hidden>
+          <div class="grid">
+            <div class="field half"><label for="pick-q">Find a site</label><input id="pick-q" type="search" placeholder="Name or address"></div>
+            <div class="field"><label for="pick-region">Region</label><select id="pick-region"><option value="">All regions</option></select></div>
+            <div class="field"><label for="pick-access">How it is searched</label><select id="pick-access"><option value="">All</option><option value="api">Official API</option><option value="rss">Feed</option><option value="auto">Reads the site</option><option value="manual">You open it</option></select></div>
           </div>
-
-          <form id="search-form" class="space-y-3">
-            <div>
-              <label class="block text-xs text-slate-400 mb-1">Target Roles (comma-separated, required)</label>
-              <input id="f-roles" type="text" required value="AI Engineer, ML Engineer, GenAI Engineer, Robotics Engineer" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label class="block text-xs text-slate-400 mb-1">Countries (comma-separated, optional)</label>
-                <input id="f-countries" type="text" placeholder="India, Germany, Singapore" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-slate-200" />
-              </div>
-              <div>
-                <label class="block text-xs text-slate-400 mb-1">Cities / Locations (comma-separated, optional)</label>
-                <input id="f-locations" type="text" placeholder="Bengaluru, Chennai, Remote" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-slate-200" />
-              </div>
-            </div>
-
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div>
-                <label class="block text-xs text-slate-400 mb-1">Work Mode</label>
-                <select id="f-work-mode" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
-                  <option value="any">Any</option>
-                  <option value="remote">Remote</option>
-                  <option value="hybrid">Hybrid</option>
-                  <option value="onsite">Onsite</option>
-                </select>
-              </div>
-              <div>
-                <label class="block text-xs text-slate-400 mb-1">Job Type</label>
-                <select id="f-job-type" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
-                  <option value="any">Any</option>
-                  <option value="full-time">Full-time</option>
-                  <option value="internship">Internship</option>
-                  <option value="graduate">Graduate</option>
-                  <option value="contract">Contract</option>
-                </select>
-              </div>
-              <div>
-                <label class="block text-xs text-slate-400 mb-1">Experience</label>
-                <select id="f-exp" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
-                  <option value="any">Any</option>
-                  <option value="fresher">Fresher (0-1)</option>
-                  <option value="1-3">1-3 yrs</option>
-                  <option value="3-5">3-5 yrs</option>
-                </select>
-              </div>
-              <div>
-                <label class="block text-xs text-slate-400 mb-1">Posted Within</label>
-                <select id="f-posted-days" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
-                  <option value="">Any time</option>
-                  <option value="1">24 hours</option>
-                  <option value="7">7 days</option>
-                  <option value="30">30 days</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label class="block text-xs text-slate-400 mb-1">Must-have Keywords (comma-separated)</label>
-                <input id="f-must" type="text" placeholder="Python, LLM" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-200" />
-              </div>
-              <div>
-                <label class="block text-xs text-slate-400 mb-1">Exclude Keywords</label>
-                <input id="f-exclude" type="text" value="Senior, Lead, Principal, Staff, Director, 8+ years, 10+ years" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-200" />
-              </div>
-            </div>
-
-            <div class="grid grid-cols-3 gap-3">
-              <div>
-                <label class="block text-xs text-slate-400 mb-1">Max Jobs Total</label>
-                <input id="f-max-total" type="number" min="1" max="500" value="40" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200" />
-              </div>
-              <div>
-                <label class="block text-xs text-slate-400 mb-1">Max / Site</label>
-                <input id="f-max-site" type="number" min="1" max="100" value="10" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200" />
-              </div>
-              <div>
-                <label class="block text-xs text-slate-400 mb-1">Max Pages / Site</label>
-                <input id="f-max-pages" type="number" min="1" max="10" value="3" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200" />
-              </div>
-            </div>
-
-            <div class="flex flex-wrap gap-4 text-xs text-slate-300 pt-1">
-              <label class="flex items-center gap-1.5"><input id="f-similar" type="checkbox" checked class="rounded bg-slate-950 border-slate-700" /> Include similar titles</label>
-              <label class="flex items-center gap-1.5"><input id="f-translate" type="checkbox" checked class="rounded bg-slate-950 border-slate-700" /> Translate for non-EN sites</label>
-              <label class="flex items-center gap-1.5"><input id="f-remote-open" type="checkbox" checked class="rounded bg-slate-950 border-slate-700" /> Remote open to my country</label>
-              <label class="flex items-center gap-1.5"><input id="f-visa" type="checkbox" class="rounded bg-slate-950 border-slate-700" /> Visa sponsorship required</label>
-              <label class="flex items-center gap-1.5"><input id="f-use-profile" type="checkbox" checked class="rounded bg-slate-950 border-slate-700" /> Compare with my profile</label>
-            </div>
-
-            <div class="pt-2 flex items-center gap-3">
-              <button id="btn-start-search" type="submit" class="px-5 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 font-semibold text-sm text-white shadow">Start Search</button>
-              <span id="search-status-line" class="text-xs text-slate-400"></span>
-            </div>
-          </form>
+          <div class="row"><button type="button" class="btn quiet" id="pick-all">Select shown</button><button type="button" class="btn quiet" id="pick-none">Clear</button><span class="dim" id="pick-shown"></span></div>
+          <div id="pick-list" class="pick-list"></div>
+          <div class="field"><label for="custom">Company careers pages, one per line</label><textarea id="custom" rows="3" placeholder="https://jobs.lever.co/company"></textarea></div>
         </div>
-      </div>
 
-      <!-- Live SSE Progress + Manual Sites + Site Health -->
-      <div id="run-telemetry" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2">
-          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Live Progress</h3>
-          <div id="sse-log" class="text-xs space-y-1 max-h-44 overflow-y-auto font-mono text-slate-300"></div>
-        </div>
-        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2">
-          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Manual / Blocked Sites</h3>
-          <div id="manual-sites-panel" class="flex flex-wrap gap-2 max-h-44 overflow-y-auto"></div>
-        </div>
-        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2">
-          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Site Health</h3>
-          <div class="max-h-44 overflow-y-auto">
-            <table class="w-full text-xs text-left">
-              <thead class="text-slate-400 border-b border-slate-800">
-                <tr><th class="py-1">Site</th><th>Mode</th><th>Status</th><th>Found</th><th>Match</th></tr>
-              </thead>
-              <tbody id="site-health-body" class="divide-y divide-slate-800/60"></tbody>
-            </table>
+        <section id="progress" class="progress" hidden aria-live="polite">
+          <div class="progress-head"><div><h2 id="prog-title">Searching</h2><p id="prog-line" class="dim"></p></div><button type="button" class="btn quiet" id="stop">Stop</button></div>
+          <div class="track"><i id="prog-bar"></i></div>
+          <details><summary>Details</summary><ol id="prog-log"></ol></details>
+        </section>
+
+        <section id="results" hidden>
+          <div class="results-head">
+            <div><h2 id="res-title"></h2><p id="res-sub" class="dim"></p></div>
+            <details class="menu" id="export"><summary class="btn quiet">Export</summary><div><a data-fmt="csv">Excel (CSV)</a><a data-fmt="md">Markdown</a><a data-fmt="txt">Text</a><a data-fmt="json">JSON</a></div></details>
           </div>
-        </div>
-      </div>
-
-      <!-- Results Table -->
-      <div id="results-section" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="flex flex-wrap items-center gap-2" id="verdict-chips">
-            <button data-filter="all" class="chip-btn px-3 py-1 rounded-full text-xs font-medium bg-indigo-600 text-white">All</button>
-            <button data-filter="Eligible" class="chip-btn px-3 py-1 rounded-full text-xs font-medium bg-slate-800 text-emerald-300">Eligible</button>
-            <button data-filter="Partially eligible" class="chip-btn px-3 py-1 rounded-full text-xs font-medium bg-slate-800 text-amber-300">Partially eligible</button>
-            <button data-filter="Unknown" class="chip-btn px-3 py-1 rounded-full text-xs font-medium bg-slate-800 text-slate-300">Unknown</button>
-            <button data-filter="Not eligible" class="chip-btn px-3 py-1 rounded-full text-xs font-medium bg-slate-800 text-rose-300">Not eligible</button>
-            <button data-filter="NEW" class="chip-btn px-3 py-1 rounded-full text-xs font-medium bg-slate-800 text-sky-300">NEW only</button>
+          <div id="fail-note" class="callout warn" hidden></div>
+          <div id="verdicts" class="verdicts" role="group" aria-label="Filter by result"></div>
+          <div class="tools">
+            <input type="search" id="res-q" placeholder="Search these jobs" aria-label="Search these jobs">
+            <select id="res-show" aria-label="Show"><option value="open">All jobs</option><option value="new">New only</option><option value="saved">Saved</option><option value="applied">Applied</option><option value="hidden">Hidden</option></select>
+            <select id="res-sort" aria-label="Sort by"><option value="fit">Best fit first</option><option value="skills">Skills match</option><option value="date">Newest first</option><option value="company">Company</option></select>
           </div>
-          <div class="flex items-center gap-2 text-xs">
-            <span class="text-slate-400">Export:</span>
-            <a id="exp-csv" href="#" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200">CSV</a>
-            <a id="exp-json" href="#" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200">JSON</a>
-            <a id="exp-txt" href="#" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200">TXT</a>
-            <a id="exp-md" href="#" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200">MD</a>
-          </div>
-        </div>
+          <div class="split"><ul id="jobs" class="jobs"></ul><article id="detail" class="detail" tabindex="-1" aria-label="Job details"></article></div>
+          <div id="by-site" class="by-site"></div>
+        </section>
 
-        <div class="overflow-x-auto">
-          <table class="w-full text-xs text-left">
-            <thead class="text-slate-400 border-b border-slate-800">
-              <tr>
-                <th class="py-2 pr-3">Company</th>
-                <th class="py-2 pr-3">Role</th>
-                <th class="py-2 pr-3">Location</th>
-                <th class="py-2 pr-3">Mode</th>
-                <th class="py-2 pr-3">Exp</th>
-                <th class="py-2 pr-3">Education / Batch</th>
-                <th class="py-2 pr-3">Visa</th>
-                <th class="py-2 pr-3">Skills %</th>
-                <th class="py-2 pr-3">Verdict</th>
-                <th class="py-2 pr-3">Flags</th>
-                <th class="py-2 pr-3">Sites</th>
-                <th class="py-2">Apply</th>
-              </tr>
-            </thead>
-            <tbody id="results-body" class="divide-y divide-slate-800/70"></tbody>
-          </table>
-        </div>
+        <section id="empty" class="empty" hidden>
+          <h2>No searches yet</h2>
+          <p>Choose where to search above, then press Search jobs. JobScope reads each posting and compares it with your profile.</p>
+        </section>
       </div>
     </section>
 
-    <!-- TAB 2: PASTE JD -->
-    <section id="tab-paste" class="tab-panel hidden space-y-6">
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
-        <h2 class="text-base font-semibold text-white">Paste Job Description or Single Job URL</h2>
-        <p class="text-xs text-slate-400">Extract full eligibility criteria, evidence quotes, scam warnings, and resume keywords directly.</p>
-        <div class="grid grid-cols-1 gap-3">
-          <div>
-            <label class="block text-xs text-slate-400 mb-1">Single Job URL (optional)</label>
-            <input id="paste-url" type="url" placeholder="https://boards.greenhouse.io/company/jobs/12345" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200" />
-          </div>
-          <div>
-            <label class="block text-xs text-slate-400 mb-1">Or Paste Full Job Description Text</label>
-            <textarea id="paste-text" rows="8" placeholder="Paste the job posting text here..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200"></textarea>
-          </div>
-          <div class="flex items-center gap-3">
-            <button id="btn-extract-jd" type="button" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 font-semibold text-sm text-white">Extract &amp; Check Eligibility</button>
-            <span id="paste-status" class="text-xs text-slate-400"></span>
-          </div>
-        </div>
-      </div>
-      <div id="paste-result" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-5"></div>
-    </section>
-
-    <!-- TAB 3: SITES REGISTRY (210) -->
-    <section id="tab-sites" class="tab-panel hidden space-y-4">
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 class="text-base font-semibold text-white">Worldwide Site Registry (210 Sites)</h2>
-          <span class="text-xs text-slate-400">Overrides are saved to <code class="text-indigo-300">config/sites.overrides.yaml</code> (never modifies sites.yaml)</span>
-        </div>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          <input id="reg-q" type="text" placeholder="Search name/URL/notes..." class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs" />
-          <select id="reg-region" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs"><option value="">All Regions</option></select>
-          <select id="reg-category" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs"><option value="">All Categories</option></select>
-          <select id="reg-access" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs">
-            <option value="">All Access</option>
-            <option value="api">api</option>
-            <option value="rss">rss</option>
-            <option value="auto">auto</option>
-            <option value="manual">manual</option>
-            <option value="directory">directory</option>
-          </select>
-        </div>
-        <div class="overflow-x-auto max-h-[65vh]">
-          <table class="w-full text-xs text-left">
-            <thead class="text-slate-400 border-b border-slate-800 sticky top-0 bg-slate-900">
-              <tr>
-                <th class="py-2 pr-2">ID</th>
-                <th class="py-2 pr-2">Site</th>
-                <th class="py-2 pr-2">Region / Country</th>
-                <th class="py-2 pr-2">Category</th>
-                <th class="py-2 pr-2">Access</th>
-                <th class="py-2 pr-2">Last Status</th>
-                <th class="py-2 pr-2">Last Run / Found</th>
-                <th class="py-2 pr-2">Notes</th>
-                <th class="py-2">Save</th>
-              </tr>
-            </thead>
-            <tbody id="registry-body" class="divide-y divide-slate-800/70"></tbody>
-          </table>
-        </div>
+    <!-- Check a job -->
+    <section id="view-check" class="view" hidden>
+      <div class="wrap narrow">
+        <h1>Check a job</h1>
+        <p class="lead">Paste a posting, or a link to one, to see whether you qualify.</p>
+        <form id="check-form" class="stack">
+          <div class="field"><label for="c-url">Link</label><input id="c-url" type="url" placeholder="https://"></div>
+          <div class="field"><label for="c-text">Or the full text</label><textarea id="c-text" rows="9" placeholder="Paste the job description"></textarea></div>
+          <div class="row"><button class="btn primary" id="c-go" type="submit">Check this job</button><span id="c-status" class="dim" role="status"></span></div>
+        </form>
+        <article id="c-result" class="detail alone" hidden></article>
       </div>
     </section>
 
-    <!-- TAB 4: HISTORY -->
-    <section id="tab-history" class="tab-panel hidden space-y-4">
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
-        <div class="flex items-center justify-between">
-          <h2 class="text-base font-semibold text-white">Past Search Runs</h2>
-          <button id="btn-refresh-history" type="button" class="text-xs px-3 py-1 rounded bg-slate-800 hover:bg-slate-700">Refresh</button>
-        </div>
-        <div id="history-list" class="divide-y divide-slate-800"></div>
+    <!-- History -->
+    <section id="view-history" class="view" hidden>
+      <div class="wrap"><h1>History</h1><div id="runs" class="runs"></div></div>
+    </section>
+
+    <!-- Sites -->
+    <section id="view-sites" class="view" hidden>
+      <div class="wrap">
+        <h1>Sites</h1>
+        <p class="lead">Change how a site is searched, or leave yourself a note. Your changes are kept apart from the original list.</p>
+        <div class="tools"><input type="search" id="s-q" placeholder="Search sites" aria-label="Search sites"><select id="s-region" aria-label="Region"><option value="">All regions</option></select><select id="s-cat" aria-label="Type"><option value="">All types</option></select><select id="s-access" aria-label="How it is searched"><option value="">Any method</option><option value="api">Official API</option><option value="rss">Feed</option><option value="auto">Reads the site</option><option value="manual">You open it</option><option value="directory">Reference only</option></select></div>
+        <p class="dim" id="s-count"></p>
+        <div id="site-rows" class="site-rows"></div>
       </div>
     </section>
 
-    <!-- TAB 5: PROFILE -->
-    <section id="tab-profile" class="tab-panel hidden space-y-4">
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
-        <div class="flex items-center justify-between">
-          <h2 class="text-base font-semibold text-white">Candidate Profile (<code class="text-indigo-300">profile.yaml</code>)</h2>
-          <span id="profile-save-status" class="text-xs text-emerald-400"></span>
-        </div>
-        <form id="profile-form" class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-          <div><label class="text-slate-400">Name</label><input id="p-name" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded px-3 py-2" /></div>
-          <div><label class="text-slate-400">Home Country</label><input id="p-country" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded px-3 py-2" /></div>
-          <div><label class="text-slate-400">Location</label><input id="p-location" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded px-3 py-2" /></div>
-          <div><label class="text-slate-400">Experience (years)</label><input id="p-exp" type="number" step="0.5" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded px-3 py-2" /></div>
-          <div><label class="text-slate-400">Degree</label><input id="p-degree" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded px-3 py-2" /></div>
-          <div><label class="text-slate-400">Branch</label><input id="p-branch" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded px-3 py-2" /></div>
-          <div><label class="text-slate-400">Graduation Year</label><input id="p-grad-year" type="number" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded px-3 py-2" /></div>
-          <div><label class="text-slate-400">CGPA (optional)</label><input id="p-cgpa" type="number" step="0.01" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded px-3 py-2" /></div>
-          <div><label class="text-slate-400">10th % (optional)</label><input id="p-tenth" type="number" step="0.1" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded px-3 py-2" /></div>
-          <div><label class="text-slate-400">12th % (optional)</label><input id="p-twelfth" type="number" step="0.1" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded px-3 py-2" /></div>
-          <div><label class="text-slate-400">Active Backlogs</label><input id="p-backlogs" type="number" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded px-3 py-2" /></div>
-          <div><label class="text-slate-400">Open to Relocate (comma-separated)</label><input id="p-relocate" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded px-3 py-2" /></div>
-          <div class="sm:col-span-2"><label class="text-slate-400">Skills (comma-separated)</label><textarea id="p-skills" rows="4" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded px-3 py-2"></textarea></div>
-          <div class="sm:col-span-2">
-            <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold">Save Profile</button>
+    <!-- Profile -->
+    <section id="view-profile" class="view" hidden>
+      <div class="wrap narrow">
+        <h1>Your profile</h1>
+        <p class="lead">Every job is compared with this. Blank fields show as "check yourself" instead of counting against you.</p>
+        <form id="profile-form">
+          <h2>About you</h2>
+          <div class="grid two">
+            <div class="field"><label for="p-name">Name</label><input id="p-name" required autocomplete="name"></div>
+            <div class="field"><label for="p-exp">Years of experience</label><input id="p-exp" type="number" step="0.5" min="0"></div>
+            <div class="field"><label for="p-loc">City</label><input id="p-loc"></div>
+            <div class="field"><label for="p-country">Home country</label><input id="p-country" required></div>
           </div>
+          <h2>Education</h2>
+          <div class="grid two">
+            <div class="field"><label for="p-degree">Degree</label><input id="p-degree"></div>
+            <div class="field"><label for="p-branch">Branch</label><input id="p-branch"></div>
+            <div class="field"><label for="p-year">Graduation year</label><input id="p-year" type="number" min="1970" max="2100"></div>
+            <div class="field"><label for="p-cgpa">CGPA</label><input id="p-cgpa" type="number" step="0.01" min="0" max="10"></div>
+            <div class="field"><label for="p-10">10th %</label><input id="p-10" type="number" step="0.01" min="0" max="100"></div>
+            <div class="field"><label for="p-12">12th %</label><input id="p-12" type="number" step="0.01" min="0" max="100"></div>
+            <div class="field"><label for="p-back">Active backlogs</label><input id="p-back" type="number" min="0"></div>
+          </div>
+          <h2>Skills</h2>
+          <div class="field"><label for="p-skills-input">Skills</label><div class="tokens tall" id="p-skills"><input id="p-skills-input" placeholder="Add a skill" enterkeyhint="enter"></div></div>
+          <h2>Languages and places</h2>
+          <div class="field"><span class="label">Languages</span><div id="p-langs" class="langs"></div><button type="button" class="btn quiet" id="p-lang-add">Add a language</button></div>
+          <div class="field"><label for="p-relocate-input">Cities you would move to</label><div class="tokens" id="p-relocate"><input id="p-relocate-input" placeholder="Add a city" enterkeyhint="enter"></div></div>
+          <div class="field"><label for="p-auth-input">Countries where you can already work</label><div class="tokens" id="p-auth"><input id="p-auth-input" placeholder="Add a country" enterkeyhint="enter"></div></div>
+          <div class="checks"><label><input type="checkbox" id="p-abroad"> Open to working abroad</label><label><input type="checkbox" id="p-visa"> I need visa sponsorship abroad</label></div>
+          <div class="save"><button class="btn primary" type="submit">Save profile</button><span id="p-status" class="dim" role="status"></span></div>
         </form>
       </div>
     </section>
   </main>
-
-  <!-- Detail Slide-Over Drawer -->
-  <div id="drawer-backdrop" class="hidden fixed inset-0 bg-black/70 z-40 flex justify-end">
-    <div class="bg-slate-900 border-l border-slate-800 w-full max-w-2xl h-full overflow-y-auto p-6 space-y-5">
-      <div class="flex items-start justify-between gap-4 border-b border-slate-800 pb-3">
-        <div>
-          <h3 id="drawer-title" class="text-lg font-semibold text-white"></h3>
-          <p id="drawer-sub" class="text-xs text-slate-400"></p>
-        </div>
-        <button id="drawer-close" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs">Close</button>
-      </div>
-      <div id="drawer-content" class="space-y-4 text-xs"></div>
-    </div>
-  </div>
-
+  <footer class="foot"><div class="wrap">Confirm every job on the employer's own careers page. Never pay a fee for a job.</div></footer>
+  <div id="toast" class="toast" role="status"></div>
   <script src="/static/app.js"></script>
 </body>
 </html>
